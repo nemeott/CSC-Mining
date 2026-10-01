@@ -1,0 +1,58 @@
+{
+  "nodes": {
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1720535198,
+        "narHash": "sha256-zwVvxrdIzralnSbcpghA92tWu2DV2lwv89xZc8MTrbg=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "205fd4226592cc83fd4c0885a3e4c9c400efabb5",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-23.11",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "ns3-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1790704522,
+        "narHash": "sha256-v9L/YgmHWSZBDfNmcPtfKbqecoY9a8Rtg4MJQJ5hI2c=",
+        "type": "tarball",
+        "url": "https://www.nsnam.org/releases/ns-allinone-3.25.tar.bz2"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://www.nsnam.org/releases/ns-allinone-3.25.tar.bz2"
+      }
+    },
+    "root": {
+      "inputs": {
+        "nixpkgs": "nixpkgs",
+        "ns3-src": "ns3-src",
+        "vlc-src": "vlc-src"
+      }
+    },
+    "vlc-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1491224664,
+        "narHash": "sha256-2oad/oEaznPsnWpeLDBl1qlWFmSXCV+bHVDUR7xCWx0=",
+        "owner": "Aldalbahias",
+        "repo": "VLC",
+        "rev": "6e33f5a18365d6e3e0a9f894a9d225617ada982a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Aldalbahias",
+        "repo": "VLC",
+        "type": "github"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}
