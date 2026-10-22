@@ -155,7 +155,10 @@
         in
         {
           default = (p.pkgs.mkShell.override { inherit (p) stdenv; }) {
-            packages = p.buildDeps ++ [ p.pkgs.gdb ];
+            packages = p.buildDeps ++ [
+              p.pkgs.gdb
+              p.pkgs.python27Packages.virtualenv
+            ];
             CXXFLAGS = p.cxxFlags;
             hardeningDisable = [ "all" ];
 
@@ -166,7 +169,16 @@
                 chmod -R u+w ns-3.25
                 patchShebangs ns-3.25/waf
               fi
+
+              # # Create and activate Python 2 virtualenv
+              # if [ ! -d .venv ]; then
+              #     echo ">> Creating Python 2 virtualenv"
+              #     virtualenv -p ${p.python2}/bin/python2 .venv
+              # fi
+              # source .venv/bin/activate
+                
               cd ns-3.25
+
 
               mkdir -p results
               mkdir -p log/RA
