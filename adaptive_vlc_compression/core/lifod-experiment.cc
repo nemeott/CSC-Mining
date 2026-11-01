@@ -1,0 +1,127 @@
+/**
+ * @file lifod-experiment.cc
+ * @author Wyatt Cliff
+ * @brief Implementation of LiFOD window processing and method utilities.
+ */
+
+#include "lifod-experiment.h"
+
+#include "lifod-codec.h"
+
+#include <algorithm>
+#include <chrono>
+
+namespace lifod
+{
+
+bool
+ParseMethod(const std::string& s, Method& out)
+{
+    if (s == "ook")
+    {
+        out = Method::kOok;
+    }
+    else if (s == "greedy")
+    {
+        out = Method::kGreedy;
+    }
+    else if (s == "proposed")
+    {
+        out = Method::kProposed;
+    }
+    else
+    {
+        return false;
+    }
+    return true;
+}
+
+std::string
+MethodName(Method m)
+{
+    switch (m)
+    {
+    case Method::kOok:
+        return "ook";
+    case Method::kGreedy:
+        return "greedy";
+    case Method::kProposed:
+        return "proposed";
+    }
+    return "?";
+}
+
+WindowResult
+ProcessWindow(const ExperimentConfig& cfg, const Bits& train, const Bits& data, const std::function<double()>& uniform)
+{
+    WindowResult r;
+    r.origBits = data.size();
+    r.pLit = QFunc(OokQArg(cfg.link, cfg.distanceM));
+    r.snrDb = SnrDb(cfg.link, cfg.distanceM);
+    // CSC symbol errors are capped at one half; literal errors use the channel BER directly.
+    const double pCsc = std::min(0.5, cfg.csErrMult * r.pLit);
+
+    std::vector<Csc> set;
+    HuffmanCodebook huffman;
+    bool useHuffman = false;
+    MinerParams mp = cfg.miner;
+
+    switch (cfg.method)
+    {
+    case Method::kOok:
+        break;
+    case Method::kGreedy: {
+        MineResult m = GreedyMiner().Mine(train, mp);
+        set = m.set;
+        r.miningSeconds = m.miningSeconds;
+        r.workingSetBytes = m.workingSetBytes;
+        break;
+    }
+    case Method::kProposed: {
+        const uint8_t width = AdaptiveSymbolWidth(r.snrDb, cfg.thresholds, cfg.device, cfg.maxSymbolWidth);
+        const auto start = std::chrono::steady_clock::now();
+        huffman = BuildHuffmanCodebook(train, width);
+        r.miningSeconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+        r.workingSetBytes = huffman.codeLengths.size() * (sizeof(uint8_t) + sizeof(uint64_t) + 4 * sizeof(uint64_t));
+        r.maxLenUsed = width;
+        r.codebookEntries = huffman.codeLengths.size();
+        useHuffman = true;
+        break;
+    }
+    }
+
+    if (!useHuffman)
+    {
+        r.maxLenUsed = (cfg.method == Method::kOok) ? 1 : mp.maxLen;
+        r.codebookEntries = set.size();
+    }
+
+    // Each frame is independently encoded, corrupted, and decoded; zero means one whole window.
+    const size_t frame = cfg.frameBits ? cfg.frameBits : std::max<size_t>(data.size(), 1);
+    size_t wire = 0;
+    size_t errors = 0;
+    for (size_t off = 0; off < data.size(); off += frame)
+    {
+        const size_t end = std::min(off + frame, data.size());
+        const Bits f(data.begin() + off, data.begin() + end);
+        if (useHuffman)
+        {
+            const Bits encoded = HuffmanEncode(f, huffman);
+            wire += encoded.size();
+            const Bits received = CorruptBits(encoded, r.pLit, uniform);
+            errors += PositionalBitErrors(f, HuffmanDecode(received, huffman, f.size()));
+        }
+        else
+        {
+            const std::vector<Token> tokens = Encode(f, set);
+            wire += tokens.size();
+            const std::vector<Token> rx = CorruptTokens(tokens, set.size(), r.pLit, pCsc, uniform);
+            errors += PositionalBitErrors(f, Decode(rx, set));
+        }
+    }
+    r.wireSymbols = wire + (useHuffman ? HuffmanPreambleBits(huffman) : PreambleBits(set));
+    r.bitErrors = errors;
+    return r;
+}
+
+} // namespace lifod

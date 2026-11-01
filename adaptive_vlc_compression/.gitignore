@@ -1,0 +1,5 @@
+build/
+results/
+data/*
+!data/README.md
+__pycache__/

@@ -1,0 +1,69 @@
+/**
+ * @file lifod-miner.h
+ * @author Wyatt Cliff
+ * @brief Public declarations for LiFOD compensation-symbol mining.
+ */
+
+#ifndef LIFOD_MINER_H
+#define LIFOD_MINER_H
+
+#include "lifod-types.h"
+
+#include <string>
+
+/**
+ * @namespace lifod
+ * Core types and algorithms for the LiFOD modulation scheme.
+ */
+namespace lifod
+{
+
+/// @brief Configuration limits for compensation-symbol mining.
+struct MinerParams
+{
+  /// @brief Longest pattern considered, from two through six bits.
+  uint8_t maxLen = 6;
+  /// @brief Minimum fraction of remaining literal bits that a round must save.
+  double minBonusRatio = 0.10;
+  /// @brief Maximum number of codes in the CSC set.
+  size_t maxCscs = 32;
+};
+
+/// @brief Mined compensation symbols and resource-use measurements.
+struct MineResult
+{
+  /// @brief Mined compensation symbol set.
+    std::vector<Csc> set;
+  /// @brief Measured wall-clock mining duration in seconds.
+  double miningSeconds = 0;
+  /// @brief Estimated memory used by the miner's own data structures.
+  size_t workingSetBytes = 0;
+  /// @brief Number of mining rounds performed.
+    int rounds = 0;
+};
+
+/// @brief Abstract interface for a compensation-symbol mining strategy.
+class CscMiner
+{
+  public:
+  /// @brief Destroy a miner through its abstract interface.
+    virtual ~CscMiner();
+  /// @brief Mine a set of compensation symbols from a bit sequence.
+    virtual MineResult Mine(const Bits& bits, const MinerParams& params) const = 0;
+  /// @brief Return the miner's stable method name.
+    virtual std::string Name() const = 0;
+};
+
+/// @brief Greedy baseline implementation of the compensation-symbol miner.
+class GreedyMiner : public CscMiner
+{
+  public:
+  /// @brief Mine compensation symbols using the greedy baseline.
+    MineResult Mine(const Bits& bits, const MinerParams& params) const override;
+  /// @brief Return the stable name "greedy".
+  std::string Name() const override;
+};
+
+} // namespace lifod
+
+#endif

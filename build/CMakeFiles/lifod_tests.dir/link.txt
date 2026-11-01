@@ -1,0 +1,1 @@
+/usr/bin/clang++ -O3 -DNDEBUG CMakeFiles/lifod_tests.dir/tests/test_core.cc.o -o lifod_tests  liblifod_core.a 
