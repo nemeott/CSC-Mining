@@ -124,4 +124,4 @@ ProcessWindow(const ExperimentConfig& cfg, const Bits& train, const Bits& data, 
     return r;
 }
 
-} // namespace lifod
+} 

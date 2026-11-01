@@ -170,4 +170,4 @@ GreedyMiner::Name() const
     return "greedy";
 }
 
-} // namespace lifod
+}

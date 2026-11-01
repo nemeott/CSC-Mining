@@ -40,6 +40,6 @@ uint8_t DeviceMaxSymbolWidth(const DeviceBudget& dev);
 /// @brief Choose a supported width from channel quality and configured limits.
 uint8_t AdaptiveSymbolWidth(double snrDb, const LengthThresholds& thr, const DeviceBudget& dev, uint8_t configuredMaxWidth);
 
-} // namespace lifod
+} 
 
 #endif

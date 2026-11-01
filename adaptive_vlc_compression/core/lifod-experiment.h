@@ -89,6 +89,6 @@ struct WindowResult
 /// @brief Train, encode, transmit, decode, and measure one bit window.
 WindowResult ProcessWindow(const ExperimentConfig& cfg, const Bits& train, const Bits& data, const std::function<double()>& uniform);
 
-} // namespace lifod
+} 
 
 #endif

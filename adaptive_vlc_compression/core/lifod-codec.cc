@@ -107,9 +107,7 @@ BuildHuffmanCodebook(const Bits& train, uint8_t symbolWidth)
         order[i] = i;
     }
     std::sort(order.begin(), order.end(), [&](size_t a, size_t b) {
-        return book.codeLengths[a] != book.codeLengths[b]
-                   ? book.codeLengths[a] < book.codeLengths[b]
-                   : a < b;
+        return book.codeLengths[a] != book.codeLengths[b] ? book.codeLengths[a] < book.codeLengths[b] : a < b;
     });
     uint64_t code = 0;
     uint8_t previousLength = book.codeLengths[order.front()];
@@ -332,11 +330,7 @@ Decode(const std::vector<Token>& tokens, const std::vector<Csc>& set)
 }
 
 std::vector<Token>
-CorruptTokens(const std::vector<Token>& in,
-              size_t setSize,
-              double pLit,
-              double pCsc,
-              const std::function<double()>& uniform)
+CorruptTokens(const std::vector<Token>& in, size_t setSize, double pLit, double pCsc, const std::function<double()>& uniform)
 {
     std::vector<Token> out = in;
     // A CSC error selects a different code uniformly; with no alternative, use a literal zero.
@@ -383,4 +377,4 @@ PositionalBitErrors(const Bits& a, const Bits& b)
     return err;
 }
 
-} // namespace lifod
+} 

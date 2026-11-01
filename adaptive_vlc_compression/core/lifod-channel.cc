@@ -31,9 +31,7 @@ ChannelGain(const VlcLinkParams& params, double distanceM)
     const double order = LambertianOrder(params.ledSemiAngleDeg);
     const double irradianceAngle = params.txAngleDeg * kPi / 180.0;
     const double incidenceAngle = params.rxAngleDeg * kPi / 180.0;
-    return (order + 1.0) * params.pdAreaM2 / (2.0 * kPi * distanceM * distanceM) *
-           std::pow(std::cos(irradianceAngle), order) * params.filterGain * params.lensGain *
-           std::cos(incidenceAngle);
+    return (order + 1.0) * params.pdAreaM2 / (2.0 * kPi * distanceM * distanceM) * std::pow(std::cos(irradianceAngle), order) * params.filterGain * params.lensGain * std::cos(incidenceAngle);
 }
 
 double
@@ -45,8 +43,7 @@ QFunc(double value)
 double
 OokQArg(const VlcLinkParams& params, double distanceM)
 {
-    return params.responsivityAW * params.peakOpticalPowerW * ChannelGain(params, distanceM) /
-           (2.0 * params.noiseStdA);
+    return params.responsivityAW * params.peakOpticalPowerW * ChannelGain(params, distanceM) / (2.0 * params.noiseStdA);
 }
 
 double
@@ -69,4 +66,4 @@ DataSymbolFraction(double dimming)
     return std::max(0.05, 1.0 - std::fabs(2.0 * dimming - 1.0));
 }
 
-} // namespace lifod
+}

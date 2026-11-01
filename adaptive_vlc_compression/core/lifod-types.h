@@ -56,6 +56,6 @@ bool LoadBitsFile(const std::string& path, Bits& out);
 /// @brief List supported bit-window files in a directory in sorted order.
 std::vector<std::string> ListBitsFiles(const std::string& dir);
 
-} // namespace lifod
+} 
 
 #endif

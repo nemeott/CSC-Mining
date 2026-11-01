@@ -77,6 +77,6 @@ double SnrDb(const VlcLinkParams& params, double distanceM);
 /// @brief Estimate the fraction of symbol slots available for data after dimming.
 double DataSymbolFraction(double dimming);
 
-} // namespace lifod
+} 
 
 #endif

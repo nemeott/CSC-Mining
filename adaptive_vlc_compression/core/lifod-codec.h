@@ -62,6 +62,6 @@ std::vector<Token> CorruptTokens(const std::vector<Token>& in, size_t setSize, d
 /// @brief Count positional errors, including missing or extra decoded bits.
 size_t PositionalBitErrors(const Bits& original, const Bits& decoded);
 
-} // namespace lifod
+} 
 
 #endif

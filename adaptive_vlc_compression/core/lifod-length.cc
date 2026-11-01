@@ -36,4 +36,4 @@ uint8_t AdaptiveSymbolWidth(double snrDb, const LengthThresholds& thr, const Dev
     return std::min(channelWidth, cap);
 }
 
-} // namespace lifod
+}

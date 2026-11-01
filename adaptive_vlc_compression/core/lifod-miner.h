@@ -64,6 +64,6 @@ class GreedyMiner : public CscMiner
   std::string Name() const override;
 };
 
-} // namespace lifod
+} 
 
 #endif

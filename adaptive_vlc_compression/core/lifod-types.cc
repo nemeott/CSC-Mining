@@ -199,4 +199,4 @@ ListBitsFiles(const std::string& dir)
     return files;
 }
 
-} // namespace lifod
+}
