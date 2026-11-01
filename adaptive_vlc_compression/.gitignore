@@ -1,5 +1,4 @@
 build/
 results/
-!data/README.md
 __pycache__/
 .vscode
