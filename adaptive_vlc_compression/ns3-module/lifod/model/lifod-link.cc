@@ -129,17 +129,17 @@ LifodLink::GetTypeId()
                           MakeUintegerAccessor(&LifodLink::m_maxSymbolWidth),
                           MakeUintegerChecker<uint32_t>(2, 6))
             .AddAttribute("MaxCscs",
-                          "Size of the CSC set",
-                          UintegerValue(32),
+                          "Maximum CSC set size (124 includes every pattern of length 2..6)",
+                          UintegerValue(lifod::kHardMaxCscs),
                           MakeUintegerAccessor(&LifodLink::m_maxCscs),
-                          MakeUintegerChecker<uint32_t>(1, 64))
+                          MakeUintegerChecker<uint32_t>(1, lifod::kHardMaxCscs))
             .AddAttribute("FrameBits",
                           "Resync granularity in original bits (0 = whole window is one frame)",
                           UintegerValue(0),
                           MakeUintegerAccessor(&LifodLink::m_frameBits),
                           MakeUintegerChecker<uint32_t>())
             .AddAttribute("MinBonusRatio",
-                          "Stop mining when a round saves less than this fraction of remaining bits",
+                          "Stop mining when a round saves less than this fraction of original input bits",
                           DoubleValue(0.10),
                           MakeDoubleAccessor(&LifodLink::m_minBonusRatio),
                           MakeDoubleChecker<double>(0.0, 1.0))

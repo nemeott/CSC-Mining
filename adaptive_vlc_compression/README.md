@@ -36,9 +36,12 @@ Aldalbahias/VLC are fetched by the Docker build, with VLC pinned to commit
 ## Methods
 
 - `ook`: uncompressed OOK baseline.
-- `greedy`: C++ implementation of the greedy multi-round CSC miner in the repository's
-  `csc_mining.py`; it uses the same non-overlapping match counting, original-window bonus
-  threshold, and stable pattern tie-breaking, then encodes with the optimal CSC/literal DP.
+- `greedy`: ns-3's C++ implementation follows the multi-round miner in the repository-root
+  `csc_miner.cpp` (which `main.cpp` invokes). It uses the same non-overlapping match counting,
+  original-window bonus threshold, and stable pattern tie-breaking, then encodes with the
+  optimal CSC/literal DP. By default it considers all 124 patterns (lengths 2–6), with the same
+  0.10 original-window threshold; `--maxLen`, `--maxCscs`, and `--minBonusRatio` can still
+  restrict mining for experiments. Created in Pyton by Xiao in 2019. Transcribed to C++ by Nathan Emeott in 2026.
 - `proposed`: adaptive Huffman coding over fixed-width bit chunks. SNR selects a 2-, 4-, or
   6-bit input-symbol width; the device mining budget and `--maxSymbolWidth` can cap it.
   The codebook is learned from the training window. Unseen symbols remain encodable.

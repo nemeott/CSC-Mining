@@ -75,7 +75,8 @@ main(int argc, char* argv[])
     double snrMidDb = 8.0;
     uint32_t maxLen = 6;
     uint32_t maxSymbolWidth = 6;
-    uint32_t maxCscs = 32;
+    uint32_t maxCscs = lifod::kHardMaxCscs;
+    double minBonusRatio = 0.10;
     uint32_t maxWindows = 0;
     uint32_t frameBits = 0;
     uint32_t seed = 1;
@@ -98,7 +99,10 @@ main(int argc, char* argv[])
     cmd.AddValue("snrMidDb", "Proposed mode: SNR threshold for 4-bit input symbols", snrMidDb);
     cmd.AddValue("maxLen", "Max CSC length (2..6)", maxLen);
     cmd.AddValue("maxSymbolWidth", "Proposed Huffman input width cap (2/4/6)", maxSymbolWidth);
-    cmd.AddValue("maxCscs", "CSC set size", maxCscs);
+    cmd.AddValue("maxCscs", "Maximum CSC set size (default: all 124 patterns)", maxCscs);
+    cmd.AddValue("minBonusRatio",
+                 "Minimum savings per mining round as a fraction of original input bits",
+                 minBonusRatio);
     cmd.AddValue("maxWindows", "Use at most this many windows (0 = all)", maxWindows);
     cmd.AddValue("frameBits", "Resync granularity in original bits (0 = whole window)", frameBits);
     cmd.AddValue("trainOnPrev", "Mine on the previous window", trainOnPrev);
@@ -145,6 +149,7 @@ main(int argc, char* argv[])
     link->SetAttribute("MaxLen", UintegerValue(maxLen));
     link->SetAttribute("MaxSymbolWidth", UintegerValue(maxSymbolWidth));
     link->SetAttribute("MaxCscs", UintegerValue(maxCscs));
+    link->SetAttribute("MinBonusRatio", DoubleValue(minBonusRatio));
     link->SetAttribute("FrameBits", UintegerValue(frameBits));
     link->SetAttribute("TrainOnPrevious", BooleanValue(trainOnPrev));
     link->SetAttribute("SkipFirstWindow", BooleanValue(skipFirstWindow));

@@ -1,5 +1,6 @@
 /**
  * @file lifod-miner.cc
+ * @author Nathan Emeott
  * @author Wyatt Cliff
  * @brief Implementations for LiFOD compensation-symbol miners.
  */
@@ -16,24 +17,24 @@ namespace
 
 using Clock = std::chrono::steady_clock;
 
-double Since(Clock::time_point t0)
+double elapsed_seconds(Clock::time_point start_time)
 {
-    return std::chrono::duration<double>(Clock::now() - t0).count();
+    return std::chrono::duration<double>(Clock::now() - start_time).count();
 }
 
-inline unsigned ValueAt(const Bits& b, size_t pos, uint8_t len)
+unsigned get_bit_pattern_value(const Bits& bit_stream, size_t bit_idx, uint8_t bit_pattern_length)
 {
-    unsigned v = 0;
-    for (uint8_t k = 0; k < len; ++k)
+    unsigned bit_pattern_value = 0;
+    for (uint8_t pattern_bit_idx = 0; pattern_bit_idx < bit_pattern_length; ++pattern_bit_idx)
     {
-        v = (v << 1) | b[pos + k];
+        bit_pattern_value = (bit_pattern_value << 1) | bit_stream[bit_idx + pattern_bit_idx];
     }
-    return v;
+    return bit_pattern_value;
 }
 
-uint8_t ClampLen(uint8_t len)
+uint8_t clamp_pattern_length(uint8_t bit_pattern_length)
 {
-    return std::min<uint8_t>(std::max<uint8_t>(len, kMinPatternLen), kMaxPatternLen);
+    return std::min<uint8_t>(std::max<uint8_t>(bit_pattern_length, kMinPatternLen),kMaxPatternLen);
 }
 
 }
@@ -42,126 +43,130 @@ CscMiner::~CscMiner() = default;
 
 MineResult GreedyMiner::Mine(const Bits& bits, const MinerParams& p) const
 {
-    const auto t0 = Clock::now();
-    MineResult r;
+    const auto start_time = Clock::now();
+    MineResult results;
 
-    struct Seg
+    struct BitStreamFragment
     {
-        size_t b;
-        size_t e;
+        size_t start_idx;
+        size_t end_idx;
     };
-    // Each segment contains bits not consumed by previously selected CSC matches.
-    std::vector<Seg> segs;
-    if (bits.size() >= 2)
+    // Start with the full bit stream; each round splits fragments around selected matches.
+    std::vector<BitStreamFragment> bit_stream_fragments;
+    if (!bits.empty())
     {
-        segs.push_back({0, bits.size()});
+        bit_stream_fragments.push_back({0, bits.size()});
     }
-    size_t peakSegs = segs.size();
-    const uint8_t maxLen = ClampLen(p.maxLen);
-    const size_t maxCscs = std::min(p.maxCscs, kHardMaxCscs);
+    size_t peak_fragment_count = bit_stream_fragments.size();
+    const uint8_t max_pattern_length = clamp_pattern_length(p.maxLen);
+    const size_t max_csc_count = std::min(p.maxCscs, kHardMaxCscs);
 
-    // Main greedy mining loop: repeatedly find the best CSC pattern and update segments.
-    while (r.set.size() < maxCscs && !segs.empty())
+    // Repeatedly compute bonuses, choose the best pattern, and split the fragments.
+    while (results.set.size() < max_csc_count && !bit_stream_fragments.empty())
     {
-        size_t total = 0;
-        for (const Seg& s : segs)
+        // Reset the total bonus table for this round.
+        std::vector<uint64_t> total_bonus(static_cast<size_t>(max_pattern_length + 1) * 64, 0);
+        for (const BitStreamFragment& bit_stream_fragment : bit_stream_fragments)
         {
-            total += s.e - s.b;
-        }
-        if (total < 2)
-        {
-            break;
-        }
-
-        // Count non-overlapping occurrences of each candidate pattern within the current segments.
-        std::vector<uint32_t> cnt(static_cast<size_t>(maxLen + 1) * 64, 0);
-        size_t nextFree[64];
-        for (const Seg& s : segs)
-        {
-            for (uint8_t len = kMinPatternLen; len <= maxLen; ++len)
+            // Count non-overlapping matches within each fragment; matches cannot cross fragments.
+            std::vector<uint32_t> match_count(total_bonus.size(), 0);
+            for (uint8_t bit_pattern_length = kMinPatternLen; bit_pattern_length <= max_pattern_length; ++bit_pattern_length)
             {
-                if (s.e - s.b < len)
+                if (bit_stream_fragment.end_idx - bit_stream_fragment.start_idx < bit_pattern_length)
                 {
                     continue;
                 }
-                const unsigned nv = 1u << len;
-                for (unsigned v = 0; v < nv; ++v)
+
+                size_t next_free[64];
+                const unsigned pattern_count = 1u << bit_pattern_length;
+                for (unsigned bit_pattern_value = 0; bit_pattern_value < pattern_count; ++bit_pattern_value)
                 {
-                    nextFree[v] = s.b;
+                    next_free[bit_pattern_value] = bit_stream_fragment.start_idx;
                 }
-                // nextFree counts only non-overlapping occurrences of each candidate pattern.
-                for (size_t i = s.b; i + len <= s.e; ++i)
+
+                for (size_t bit_idx = bit_stream_fragment.start_idx; bit_idx + bit_pattern_length <= bit_stream_fragment.end_idx; ++bit_idx)
                 {
-                    const unsigned v = ValueAt(bits, i, len);
-                    if (i >= nextFree[v])
+                    const unsigned bit_pattern_value = get_bit_pattern_value(bits, bit_idx, bit_pattern_length);
+                    if (bit_idx >= next_free[bit_pattern_value])
                     {
-                        ++cnt[len * 64 + v];
-                        nextFree[v] = i + len;
+                        ++match_count[bit_pattern_length * 64 + bit_pattern_value];
+                        next_free[bit_pattern_value] = bit_idx + bit_pattern_length;
                     }
                 }
             }
-        }
 
-        // Select the candidate with the greatest total savings over the remaining segments.
-        uint64_t bestBonus = 0;
-        int bl = 0;
-        int bv = 0;
-        for (uint8_t len = kMinPatternLen; len <= maxLen; ++len)
-        {
-            for (unsigned v = 0; v < (1u << len); ++v)
+            for (uint8_t bit_pattern_length = kMinPatternLen; bit_pattern_length <= max_pattern_length; ++bit_pattern_length)
             {
-                const uint64_t bonus = static_cast<uint64_t>(cnt[len * 64 + v]) * (len - 1);
-                if (bonus > bestBonus)
+                for (unsigned bit_pattern_value = 0; bit_pattern_value < (1u << bit_pattern_length); ++bit_pattern_value)
                 {
-                    bestBonus = bonus;
-                    bl = len;
-                    bv = static_cast<int>(v);
+                    const size_t pattern_idx = bit_pattern_length * 64 + bit_pattern_value;
+                    total_bonus[pattern_idx] += static_cast<uint64_t>(match_count[pattern_idx]) * (bit_pattern_length - 1);
                 }
             }
         }
 
-        if (bestBonus == 0 || static_cast<double>(bestBonus) / bits.size() < p.minBonusRatio)
+        // Find the best bonus pattern; iteration order breaks ties by length, then value.
+        uint64_t best_bonus = 0;
+        uint8_t best_pattern_length = 0;
+        unsigned best_pattern_value = 0;
+        for (uint8_t bit_pattern_length = kMinPatternLen; bit_pattern_length <= max_pattern_length; ++bit_pattern_length)
+        {
+            for (unsigned bit_pattern_value = 0; bit_pattern_value < (1u << bit_pattern_length); ++bit_pattern_value)
+            {
+                const uint64_t pattern_bonus = total_bonus[bit_pattern_length * 64 + bit_pattern_value];
+                if (pattern_bonus > best_bonus)
+                {
+                    best_bonus = pattern_bonus;
+                    best_pattern_length = bit_pattern_length;
+                    best_pattern_value = bit_pattern_value;
+                }
+            }
+        }
+
+        // Compare bonus bits against the original stream length, as in mine_naive().
+        if (best_bonus == 0 || static_cast<double>(best_bonus) / bits.size() < p.minBonusRatio)
         {
             break;
         }
-        r.set.push_back({static_cast<uint8_t>(bl), static_cast<uint8_t>(bv)});
-        ++r.rounds;
+        results.set.push_back({best_pattern_length, static_cast<uint8_t>(best_pattern_value)});
+        ++results.rounds;
 
-        // Split segments around chosen matches so later rounds cannot reuse their bits.
-        std::vector<Seg> next;
-        for (const Seg& s : segs)
+        // Split fragments around each match so later rounds cannot reuse matched bits.
+        std::vector<BitStreamFragment> next_bit_stream_fragments;
+        for (const BitStreamFragment& bit_stream_fragment : bit_stream_fragments)
         {
-            size_t start = s.b;
-            size_t i = s.b;
-            while (i + bl <= s.e)
+            size_t fragment_start_idx = bit_stream_fragment.start_idx;
+            size_t bit_idx = bit_stream_fragment.start_idx;
+            while (bit_idx + best_pattern_length <= bit_stream_fragment.end_idx)
             {
-                if (ValueAt(bits, i, static_cast<uint8_t>(bl)) == static_cast<unsigned>(bv))
+                if (get_bit_pattern_value(bits, bit_idx, best_pattern_length) ==
+                    best_pattern_value)
                 {
-                    if (i - start >= 2)
+                    if (bit_idx > fragment_start_idx)
                     {
-                        next.push_back({start, i});
+                        next_bit_stream_fragments.push_back({fragment_start_idx, bit_idx});
                     }
-                    i += bl;
-                    start = i;
+                    bit_idx += best_pattern_length;
+                    fragment_start_idx = bit_idx;
                 }
                 else
                 {
-                    ++i;
+                    ++bit_idx;
                 }
             }
-            if (s.e - start >= 2)
+            if (fragment_start_idx < bit_stream_fragment.end_idx)
             {
-                next.push_back({start, s.e});
+                next_bit_stream_fragments.push_back({fragment_start_idx, bit_stream_fragment.end_idx});
             }
         }
-        segs.swap(next);
-        peakSegs = std::max(peakSegs, segs.size());
+        bit_stream_fragments.swap(next_bit_stream_fragments);
+        peak_fragment_count = std::max(peak_fragment_count, bit_stream_fragments.size());
     }
 
     // Record the peak memory usage and total mining time.
-    r.workingSetBytes = peakSegs * sizeof(Seg) + 7 * 64 * sizeof(uint32_t);
-    r.miningSeconds = Since(t0);
-    return r;
+    results.workingSetBytes = peak_fragment_count * sizeof(BitStreamFragment) + 7 * 64 * sizeof(uint32_t);
+    results.miningSeconds = elapsed_seconds(start_time);
+    return results;
 }
 
 std::string GreedyMiner::Name() const

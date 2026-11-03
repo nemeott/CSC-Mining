@@ -103,10 +103,10 @@ class LifodLink : public Object
     /// @brief Maximum proposed Huffman input-symbol width in bits.
     uint32_t m_maxSymbolWidth{6};
     /// @brief Maximum number of compensation symbol codes.
-    uint32_t m_maxCscs{32};
+    uint32_t m_maxCscs{lifod::kHardMaxCscs};
     /// @brief Resynchronization frame size in original bits; zero means one window per frame.
     uint32_t m_frameBits{0};
-    /// @brief Minimum fraction of remaining bits that a mining round must save.
+    /// @brief Minimum fraction of the original input bits that a mining round must save.
     double m_minBonusRatio{0.10};
     /// @brief Multiplier applied to the literal-bit error probability for CSC symbols.
     double m_csErrMult{1.0};

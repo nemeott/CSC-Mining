@@ -1,5 +1,6 @@
 /**
  * @file lifod-miner.h
+ * @author Nathan Emeott
  * @author Wyatt Cliff
  * @brief Public declarations for LiFOD compensation-symbol mining.
  */
@@ -23,10 +24,10 @@ struct MinerParams
 {
   /// @brief Longest pattern considered, from two through six bits.
   uint8_t maxLen = 6;
-  /// @brief Minimum fraction of remaining literal bits that a round must save.
+  /// @brief Minimum fraction of the original input bits that a round must save.
   double minBonusRatio = 0.10;
-  /// @brief Maximum number of codes in the CSC set.
-  size_t maxCscs = 32;
+  /// @brief Maximum number of codes in the CSC set (all patterns by default).
+  size_t maxCscs = kHardMaxCscs;
 };
 
 /// @brief Mined compensation symbols and resource-use measurements.

@@ -3,3 +3,4 @@ ns-3.25
 .venv
 build/
 .vscode
+__pycache__/

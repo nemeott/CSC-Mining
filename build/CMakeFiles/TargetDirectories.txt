@@ -1,6 +1,0 @@
-/workspaces/CSC-Mining/build/CMakeFiles/lifod_core.dir
-/workspaces/CSC-Mining/build/CMakeFiles/lifod_bench.dir
-/workspaces/CSC-Mining/build/CMakeFiles/lifod_tests.dir
-/workspaces/CSC-Mining/build/CMakeFiles/test.dir
-/workspaces/CSC-Mining/build/CMakeFiles/edit_cache.dir
-/workspaces/CSC-Mining/build/CMakeFiles/rebuild_cache.dir
