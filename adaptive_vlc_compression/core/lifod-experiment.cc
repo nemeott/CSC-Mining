@@ -53,28 +53,31 @@ std::string MethodName(Method m)
 
 double DataSymbolFraction(double dimming)
 {
+    // Calculate the fraction of data symbols based on the dimming level.
     return std::max(0.05, 1.0 - std::fabs(2.0 * dimming - 1.0));
 }
 
 WindowResult ProcessWindow(const ExperimentConfig& cfg, const Bits& train, const Bits& data, const std::function<double()>& uniform)
 {
+    // Throw error if required channel parameters are missing.
     if (!cfg.channelBer || !cfg.channelSnrDb)
     {
         throw std::invalid_argument("ProcessWindow requires SNR and BER from the ns-3 VLC model");
     }
 
+    // Literals defined
     WindowResult r;
     r.origBits = data.size();
     r.pLit = *cfg.channelBer;
     r.snrDb = *cfg.channelSnrDb;
     // CSC symbol errors are capped at one half; literal errors use the channel BER directly.
     const double pCsc = std::min(0.5, cfg.csErrMult * r.pLit);
-
     std::vector<Csc> set;
     HuffmanCodebook huffman;
     bool useHuffman = false;
     MinerParams mp = cfg.miner;
 
+    // Select the appropriate method for processing the window.
     switch (cfg.method)
     {
     case Method::kOok:
@@ -99,6 +102,7 @@ WindowResult ProcessWindow(const ExperimentConfig& cfg, const Bits& train, const
     }
     }
 
+    // Update the result with the maximum length used and the number of codebook entries.
     if (!useHuffman)
     {
         r.maxLenUsed = (cfg.method == Method::kOok) ? 1 : mp.maxLen;

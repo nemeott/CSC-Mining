@@ -60,6 +60,7 @@ MineResult GreedyMiner::Mine(const Bits& bits, const MinerParams& p) const
     const uint8_t maxLen = ClampLen(p.maxLen);
     const size_t maxCscs = std::min(p.maxCscs, kHardMaxCscs);
 
+    // Main greedy mining loop: repeatedly find the best CSC pattern and update segments.
     while (r.set.size() < maxCscs && !segs.empty())
     {
         size_t total = 0;
@@ -72,6 +73,7 @@ MineResult GreedyMiner::Mine(const Bits& bits, const MinerParams& p) const
             break;
         }
 
+        // Count non-overlapping occurrences of each candidate pattern within the current segments.
         std::vector<uint32_t> cnt(static_cast<size_t>(maxLen + 1) * 64, 0);
         size_t nextFree[64];
         for (const Seg& s : segs)
@@ -117,7 +119,8 @@ MineResult GreedyMiner::Mine(const Bits& bits, const MinerParams& p) const
                 }
             }
         }
-        if (bestBonus == 0 || static_cast<double>(bestBonus) / total < p.minBonusRatio)
+
+        if (bestBonus == 0 || static_cast<double>(bestBonus) / bits.size() < p.minBonusRatio)
         {
             break;
         }
@@ -155,6 +158,7 @@ MineResult GreedyMiner::Mine(const Bits& bits, const MinerParams& p) const
         peakSegs = std::max(peakSegs, segs.size());
     }
 
+    // Record the peak memory usage and total mining time.
     r.workingSetBytes = peakSegs * sizeof(Seg) + 7 * 64 * sizeof(uint32_t);
     r.miningSeconds = Since(t0);
     return r;

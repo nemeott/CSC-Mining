@@ -23,10 +23,12 @@ size_t PreambleBits(const std::vector<Csc>& set)
 
 HuffmanCodebook BuildHuffmanCodebook(const Bits& train, uint8_t symbolWidth)
 {
+    // Literals defined here
     symbolWidth = std::min<uint8_t>(std::max<uint8_t>(symbolWidth, kMinPatternLen), kMaxPatternLen);
     const size_t symbolCount = size_t{1} << symbolWidth;
     // A unit pseudocount gives unseen symbols a code so every input remains encodable.
     std::vector<uint64_t> frequencies(symbolCount, 1);
+    // Count the frequency of each symbol in the training data.
     for (size_t pos = 0; pos < train.size(); pos += symbolWidth)
     {
         unsigned value = 0;
@@ -58,15 +60,18 @@ HuffmanCodebook BuildHuffmanCodebook(const Bits& train, uint8_t symbolWidth)
             return frequency != other.frequency ? frequency > other.frequency : node > other.node;
         }
     };
+    // Reserve memory for the Huffman tree nodes to avoid reallocations.
     std::vector<Node> nodes;
     nodes.reserve(symbolCount * 2 - 1);
     std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> queue;
+    // Initialize the Huffman tree with leaf nodes for each symbol.
     for (size_t symbol = 0; symbol < symbolCount; ++symbol)
     {
         const int node = static_cast<int>(nodes.size());
         nodes.push_back({frequencies[symbol], -1, -1, static_cast<int>(symbol)});
         queue.push({frequencies[symbol], node});
     }
+    // Build the Huffman tree by repeatedly combining the two least frequent nodes.
     while (queue.size() > 1)
     {
         const Entry left = queue.top();
@@ -78,11 +83,13 @@ HuffmanCodebook BuildHuffmanCodebook(const Bits& train, uint8_t symbolWidth)
         queue.push({nodes.back().frequency, node});
     }
 
+    // Initialize the Huffman codebook structure.
     HuffmanCodebook book;
     book.symbolWidth = symbolWidth;
     book.codeLengths.assign(symbolCount, 0);
     book.codes.assign(symbolCount, 0);
     std::vector<std::pair<int, uint8_t>> stack = {{queue.top().node, 0}};
+    // Traverse the Huffman tree to assign code lengths to each symbol.
     while (!stack.empty())
     {
         const auto [node, depth] = stack.back();
@@ -99,16 +106,17 @@ HuffmanCodebook BuildHuffmanCodebook(const Bits& train, uint8_t symbolWidth)
     }
 
     // Canonical assignment makes codes deterministic for equal-frequency training data.
+    // This ensures that the codes are consistent and can be reconstructed from the code lengths alone.
     std::vector<size_t> order(symbolCount);
     for (size_t i = 0; i < symbolCount; ++i)
     {
         order[i] = i;
     }
-    std::sort(order.begin(), order.end(), [&](size_t a, size_t b) {
-        return book.codeLengths[a] != book.codeLengths[b] ? book.codeLengths[a] < book.codeLengths[b] : a < b;
-    });
+    // Sort the symbols by their code lengths to prepare for canonical code assignment. O(nlogn)
+    std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return book.codeLengths[a] != book.codeLengths[b] ? book.codeLengths[a] < book.codeLengths[b] : a < b;});
     uint64_t code = 0;
     uint8_t previousLength = book.codeLengths[order.front()];
+    // Assign canonical codes to each symbol based on the sorted order and code lengths.
     for (size_t symbol : order)
     {
         const uint8_t length = book.codeLengths[symbol];
@@ -128,6 +136,7 @@ Bits HuffmanEncode(const Bits& bits, const HuffmanCodebook& codebook)
 {
     Bits encoded;
     const uint8_t width = codebook.symbolWidth;
+    // Process the input bits in chunks of the specified symbol width.
     for (size_t pos = 0; pos < bits.size(); pos += width)
     {
         unsigned symbol = 0;
@@ -157,6 +166,7 @@ Bits HuffmanDecode(const Bits& encoded, const HuffmanCodebook& codebook, size_t 
         int symbol = -1;
     };
     std::vector<DecodeNode> tree(1);
+    // Initialize the root node of the Huffman decoding tree.
     for (size_t symbol = 0; symbol < codebook.codes.size(); ++symbol)
     {
         int node = 0;
@@ -210,6 +220,7 @@ Bits HuffmanDecode(const Bits& encoded, const HuffmanCodebook& codebook, size_t 
 Bits CorruptBits(const Bits& in, double p, const std::function<double()>& uniform)
 {
     Bits out = in;
+    // Apply bit errors with the given probability using the uniform random function.
     for (uint8_t& bit : out)
     {
         if (p > 0 && uniform() < p)
@@ -227,6 +238,7 @@ std::vector<Token> Encode(const Bits& b, const std::vector<Csc>& set)
     std::vector<int32_t> dp(n + 1, 0);
     std::vector<int8_t> choice(n + 1, -1);
     unsigned w = 0;
+    // Iterate over the input bits to build the dynamic programming table for encoding.
     for (size_t i = 1; i <= n; ++i)
     {
         w = ((w << 1) | b[i - 1]) & 0x3F;
@@ -245,9 +257,11 @@ std::vector<Token> Encode(const Bits& b, const std::vector<Csc>& set)
         }
         dp[i] = best;
     }
+    // Reserve memory for the reversed token sequence to avoid reallocations.
     std::vector<Token> rev;
     rev.reserve(n);
     size_t i = n;
+    // Reconstruct the token sequence by walking the dynamic programming table backward.
     while (i > 0)
     {
         const int c = choice[i];
@@ -268,8 +282,10 @@ std::vector<Token> Encode(const Bits& b, const std::vector<Csc>& set)
 
 Bits Decode(const std::vector<Token>& tokens, const std::vector<Csc>& set)
 {
+    // Initialize the output bit sequence with a reasonable capacity to avoid reallocations.
     Bits out;
     out.reserve(tokens.size() * 2);
+    // Iterate over the tokens to reconstruct the original bit sequence.
     for (const Token& t : tokens)
     {
         if (t.csc < 0)
@@ -326,6 +342,7 @@ size_t PositionalBitErrors(const Bits& a, const Bits& b)
 {
     const size_t m = std::min(a.size(), b.size());
     size_t err = 0;
+    // Count the number of positional bit errors between the two bit sequences.
     for (size_t i = 0; i < m; ++i)
     {
         err += (a[i] != b[i]);
