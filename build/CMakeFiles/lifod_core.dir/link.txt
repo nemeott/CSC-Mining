@@ -1,2 +1,0 @@
-/usr/bin/llvm-ar qc liblifod_core.a "CMakeFiles/lifod_core.dir/lifod-channel.cc.o" "CMakeFiles/lifod_core.dir/lifod-types.cc.o" "CMakeFiles/lifod_core.dir/lifod-codec.cc.o" "CMakeFiles/lifod_core.dir/lifod-miner.cc.o" "CMakeFiles/lifod_core.dir/lifod-length.cc.o" "CMakeFiles/lifod_core.dir/lifod-experiment.cc.o"
-/usr/bin/llvm-ranlib liblifod_core.a

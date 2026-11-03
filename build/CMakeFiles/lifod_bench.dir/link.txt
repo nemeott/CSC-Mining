@@ -1,1 +1,0 @@
-/usr/bin/clang++ -O3 -DNDEBUG CMakeFiles/lifod_bench.dir/bench/lifod_bench.cc.o -o lifod_bench  liblifod_core.a 
