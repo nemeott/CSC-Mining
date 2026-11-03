@@ -1,0 +1,71 @@
+# LiFOD ns-3 VLC simulator
+
+Adaptive Huffman compression and a greedy CSC baseline for VLC experiments. Simulations run
+through ns-3 and use the pinned Aldalbahias/VLC module for channel calculations.
+
+## Quick start
+
+```bash
+make image
+make test
+make synth
+make ns3-run ARGS="--method=proposed --distance=4"
+make ns3-compare DATA=data/my_trace DISTANCE=4 RUNS=5
+```
+
+`make test` builds the ns-3 modules and runs a two-distance VLC backend smoke test.
+`make synth` creates synthetic bit-window inputs for smoke testing; use real traces for
+meaningful results.
+
+## Layout
+
+```
+core/                      shared compression and experiment sources compiled into the ns-3 module
+ns3-module/lifod/          LiFOD ns-3 link adapter and simulation example
+ns3-module/vlcnew/         CMake definition for the upstream VLC module
+scripts/                   module installer, VLC smoke test, trace conversion and comparisons
+data/                      trace windows
+```
+
+The shared sources under `core/` are required by the LiFOD ns-3 module; they are not built or
+tested as a standalone library. The old standalone channel model has been removed; only its
+dimming-based `DataSymbolFraction()` helper remains in the experiment code. ns-3 and
+Aldalbahias/VLC are fetched by the Docker build, with VLC pinned to commit
+`6e33f5a18365d6e3e0a9f894a9d225617ada982a`.
+
+## Methods
+
+- `ook`: uncompressed OOK baseline.
+- `greedy`: greedy CSC miner and codec baseline.
+- `proposed`: adaptive Huffman coding over fixed-width bit chunks. SNR selects a 2-, 4-, or
+  6-bit input-symbol width; the device mining budget and `--maxSymbolWidth` can cap it.
+  The codebook is learned from the training window. Unseen symbols remain encodable.
+
+For `proposed`, `wire_symbols` includes Huffman-coded bits and an estimated codebook preamble.
+The VLC module supplies SNR and BER; the ns-3 adapter models transmission airtime and bit errors.
+The adaptation thresholds and VLC module parameters should be calibrated for the intended link
+before interpreting performance numbers.
+
+## Trace input
+
+The loader accepts:
+
+- `.bits`: raw bytes, expanded most-significant bit first.
+- `.txt`: binary digits (`0`/`1`) or hexadecimal bytes. Whitespace-separated hex values are
+  treated as individual bytes; `0x` prefixes are optional. A compact hex string is read in byte
+  pairs. Prefix numeric-only hex such as `0x10`, since `10` alone is interpreted as binary.
+
+Pass a directory of trace windows using `--data`, for example:
+`make ns3-run DATA=data/my_trace ARGS="--method=proposed --distance=4"`.
+For PCAP input, convert it to windows with `scripts/pcap_to_windows.py`.
+
+## ns-3 workflow
+
+`LifodLink` gets channel SNR and BER from Aldalbahias/VLC, then schedules each window after its
+modeled compute delay and airtime. `lifod-compare` prints a human-readable report by default;
+add `--format=csv` and `--header=true` for machine-readable output.
+
+`make ns3-compare DATA=data/my_trace DISTANCE=4 RUNS=5` compares greedy CSC and proposed Huffman
+with paired seeds and previous-window training. It writes per-run and summary rows to
+`results/greedy_vs_proposed.csv` and a report to `results/greedy_vs_proposed.txt`. The input
+directory must contain at least two `.bits` or `.txt` windows.
