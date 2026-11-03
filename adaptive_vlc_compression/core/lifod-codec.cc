@@ -220,37 +220,6 @@ Bits CorruptBits(const Bits& in, double p, const std::function<double()>& unifor
     return out;
 }
 
-int64_t DpSavings(const Bits& b, const std::vector<Csc>& set)
-{
-    const size_t n = b.size();
-    if (set.empty() || n < 2)
-    {
-        return 0;
-    }
-    // dp[i] stores the best savings for the first i bits; each CSC saves len - 1 bits.
-    static thread_local std::vector<int32_t> dp;
-    dp.assign(n + 1, 0);
-    unsigned w = 0;
-    for (size_t i = 1; i <= n; ++i)
-    {
-        w = ((w << 1) | b[i - 1]) & 0x3F;
-        int32_t best = dp[i - 1];
-        for (const Csc& c : set)
-        {
-            if (i >= c.len && (w & ((1u << c.len) - 1)) == c.value)
-            {
-                const int32_t v = dp[i - c.len] + c.len - 1;
-                if (v > best)
-                {
-                    best = v;
-                }
-            }
-        }
-        dp[i] = best;
-    }
-    return dp[n];
-}
-
 std::vector<Token> Encode(const Bits& b, const std::vector<Csc>& set)
 {
     // Record the best final token at each prefix, then walk choices backward to reconstruct it.
@@ -272,8 +241,7 @@ std::vector<Token> Encode(const Bits& b, const std::vector<Csc>& set)
                 {
                     best = v;
                     choice[i] = static_cast<int8_t>(k);
-                }
-            }
+                }            }
         }
         dp[i] = best;
     }

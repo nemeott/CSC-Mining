@@ -47,9 +47,6 @@ Bits HuffmanDecode(const Bits& encoded, const HuffmanCodebook& codebook, size_t 
 /// @brief Independently flip encoded bits with the given probability.
 Bits CorruptBits(const Bits& in, double p, const std::function<double()>& uniform);
 
-/// @brief Calculate the maximum savings from non-overlapping CSC matches.
-int64_t DpSavings(const Bits& bits, const std::vector<Csc>& set);
-
 /// @brief Encode bits as an optimal sequence of literals and CSC tokens.
 std::vector<Token> Encode(const Bits& bits, const std::vector<Csc>& set);
 
