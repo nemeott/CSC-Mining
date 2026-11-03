@@ -13,8 +13,12 @@
 #include "ns3/simulator.h"
 #include "ns3/string.h"
 #include "ns3/uinteger.h"
+#include "ns3/vlcChannelHelper.h"
+#include "ns3/vlcDeviceHelper.h"
+#include "ns3/node.h"
 
 #include <algorithm>
+#include <cmath>
 #include <sstream>
 
 namespace ns3
@@ -22,6 +26,68 @@ namespace ns3
 
 NS_LOG_COMPONENT_DEFINE("LifodLink");
 NS_OBJECT_ENSURE_REGISTERED(LifodLink);
+
+namespace
+{
+
+struct VlcChannelMetrics
+{
+    double snrDb;
+    double ber;
+};
+
+VlcChannelMetrics
+CalculateVlcChannelMetrics(double distance)
+{
+    const std::string transmitter = "lifod-tx";
+    const std::string receiver = "lifod-rx";
+    const std::string channel = "lifod-channel";
+
+    Ptr<vlc::vlc_DeviceHelper> devices = CreateObject<vlc::vlc_DeviceHelper>();
+    devices->CreateTransmitter(transmitter);
+    devices->SetTXSignal(transmitter, 1000, 0.5, 0.2e-3, 4.5e-3, 0.5e-3);
+    devices->SetTrasmitterParameter(transmitter, "Bias", 0.5e-3);
+    devices->SetTrasmitterBoost(transmitter);
+    devices->SetTrasmitterParameter(transmitter, "SemiAngle", 60);
+    devices->SetTrasmitterParameter(transmitter, "Azimuth", 0);
+    devices->SetTrasmitterParameter(transmitter, "Elevation", 180);
+    devices->SetTrasmitterPosition(transmitter, 0, 0, distance);
+    devices->SetTrasmitterParameter(transmitter, "Gain", 70);
+    devices->SetTrasmitterParameter(transmitter, "DataRateInMBPS", 5);
+
+    devices->CreateReceiver(receiver);
+    devices->SetReceiverParameter(receiver, "FilterGain", 1);
+    devices->SetReceiverParameter(receiver, "RefractiveIndex", 1.5);
+    devices->SetReceiverParameter(receiver, "FOVAngle", 60);
+    devices->SetReceiverParameter(receiver, "ConcentrationGain", 0);
+    devices->SetReceiverParameter(receiver, "PhotoDetectorArea", 1.0e-4);
+    devices->SetReceiverParameter(receiver, "RXGain", 0);
+    devices->SetReceiverParameter(receiver, "SetModulationScheme", 0);
+    devices->SetReceiverPosition(receiver, 0, 0, 0);
+
+    vlc::vlcChannelHelper channelHelper;
+    channelHelper.CreateChannel(channel);
+    channelHelper.SetPropagationLoss(channel, "VLCPropagationLoss");
+    channelHelper.SetPropagationDelay(channel, 2);
+    channelHelper.AttachTransmitter(channel, transmitter, devices);
+    channelHelper.AttachReceiver(channel, receiver, devices);
+    channelHelper.SetChannelParameter(channel, "TEMP", 295);
+    channelHelper.SetChannelParameter(channel, "ElectricNoiseBandWidth", 5 * 1.0e6);
+    channelHelper.SetChannelWavelength(channel, 380, 780);
+    Ptr<Node> txNode = CreateObject<Node>();
+    Ptr<Node> rxNode = CreateObject<Node>();
+    channelHelper.Install(channel, txNode, rxNode);
+
+    const double snr = channelHelper.GetChannelSNR(channel);
+    const double ber = devices->GetReceiverParameter(receiver, "BER");
+    NS_ABORT_MSG_IF(!std::isfinite(snr) || snr <= 0,
+                    "Aldalbahias/VLC returned invalid SNR " << snr);
+    NS_ABORT_MSG_IF(!std::isfinite(ber) || ber < 0 || ber > 1,
+                    "Aldalbahias/VLC returned invalid BER " << ber);
+    return {10.0 * std::log10(snr), ber};
+}
+
+} // namespace
 
 TypeId
 LifodLink::GetTypeId()
@@ -82,11 +148,6 @@ LifodLink::GetTypeId()
                           DoubleValue(1.0),
                           MakeDoubleAccessor(&LifodLink::m_csErrMult),
                           MakeDoubleChecker<double>(0.0))
-            .AddAttribute("NoiseStdA",
-                          "Receiver noise standard deviation (A)",
-                          DoubleValue(3e-7),
-                          MakeDoubleAccessor(&LifodLink::m_noiseStdA),
-                          MakeDoubleChecker<double>(1e-12))
             .AddAttribute("SnrHighDb",
                           "Proposed mode: SNR (dB) at or above which 6-bit input symbols are allowed",
                           DoubleValue(12.0),
@@ -136,7 +197,7 @@ LifodLink::SetWindows(std::vector<lifod::Bits> windows)
 void
 LifodLink::Start()
 {
-    // Translate ns-3 attributes to the standalone core configuration before scheduling events.
+    // Translate ns-3 attributes to the shared experiment configuration before scheduling events.
     lifod::Method method;
     NS_ABORT_MSG_UNLESS(lifod::ParseMethod(m_method, method),
                         "Unknown Method '" << m_method << "' (ook|greedy|proposed)");
@@ -149,13 +210,14 @@ LifodLink::Start()
     m_cfg.miner.maxCscs = m_maxCscs;
     m_cfg.frameBits = m_frameBits;
     m_cfg.miner.minBonusRatio = m_minBonusRatio;
-    m_cfg.link.noiseStdA = m_noiseStdA;
-    m_cfg.distanceM = m_distance;
     m_cfg.dimming = m_dimming;
     m_cfg.csErrMult = m_csErrMult;
     m_cfg.thresholds.snrHighDb = m_snrHighDb;
     m_cfg.thresholds.snrMidDb = m_snrMidDb;
     m_cfg.device.miningBudgetMs = m_miningBudgetMs;
+    const VlcChannelMetrics channelMetrics = CalculateVlcChannelMetrics(m_distance);
+    m_cfg.channelSnrDb = channelMetrics.snrDb;
+    m_cfg.channelBer = channelMetrics.ber;
 
     m_next = m_skipFirstWindow ? 1 : 0;
     m_stats = Stats();

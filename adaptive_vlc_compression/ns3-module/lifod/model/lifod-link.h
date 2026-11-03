@@ -23,8 +23,8 @@ namespace ns3
  * @brief A point-to-point VLC link whose airtime and errors come from the LiFOD core.
  *
  * ns-3 supplies the event scheduler, simulated time, RNG streams and attribute system.
- * The channel (Lambertian LOS + OOK) and the CSC mining/encoding/decoding live in the
- * ns-3-free lifod:: core, so the same code is unit-tested and benchmarked standalone.
+ * The upstream VLC module supplies the channel metrics; the shared lifod:: sources supply
+ * the compression, encoding, decoding and metric calculations within the ns-3 module.
  *
  * Each "window" is trained/compressed (optionally using the previous window), sent for
  * wireSymbols / dataSymbolRate seconds of simulated time, corrupted, decoded and compared.
@@ -110,8 +110,6 @@ class LifodLink : public Object
     double m_minBonusRatio{0.10};
     /// @brief Multiplier applied to the literal-bit error probability for CSC symbols.
     double m_csErrMult{1.0};
-    /// @brief Receiver noise standard deviation in amperes.
-    double m_noiseStdA{3e-7};
     /// @brief SNR threshold for allowing six-bit Huffman input symbols.
     double m_snrHighDb{12.0};
     /// @brief SNR threshold for allowing four-bit Huffman input symbols.

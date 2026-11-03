@@ -11,8 +11,7 @@
 namespace lifod
 {
 
-uint8_t
-DeviceMaxSymbolWidth(const DeviceBudget& dev)
+uint8_t DeviceMaxSymbolWidth(const DeviceBudget& dev)
 {
     // Check supported widths from largest to smallest; the two-bit width is the fallback.
     for (int width : {6, 4})

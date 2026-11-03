@@ -7,12 +7,12 @@
 #ifndef LIFOD_EXPERIMENT_H
 #define LIFOD_EXPERIMENT_H
 
-#include "lifod-channel.h"
 #include "lifod-length.h"
 #include "lifod-miner.h"
 #include "lifod-types.h"
 
 #include <functional>
+#include <optional>
 #include <string>
 
 /**
@@ -47,10 +47,10 @@ struct ExperimentConfig
     MinerParams miner;
     /// @brief Maximum input-symbol width for the proposed method.
     uint8_t maxSymbolWidth = 6;
-    /// @brief Visible-light link parameters.
-    VlcLinkParams link;
-    /// @brief Transmitter-receiver separation in metres.
-    double distanceM = 3.0;
+    /// @brief SNR measured by the ns-3 VLC channel model.
+    std::optional<double> channelSnrDb;
+    /// @brief BER measured by the ns-3 VLC channel model.
+    std::optional<double> channelBer;
     /// @brief Target dimming level.
     double dimming = 0.5;
     /// @brief Multiplier applied to the CSC error probability.
@@ -85,6 +85,9 @@ struct WindowResult
     /// @brief Estimated channel SNR in decibels.
     double snrDb = 0;
 };
+
+/// @brief Fraction of symbol slots available for data after dimming.
+double DataSymbolFraction(double dimming);
 
 /// @brief Train, encode, transmit, decode, and measure one bit window.
 WindowResult ProcessWindow(const ExperimentConfig& cfg, const Bits& train, const Bits& data, const std::function<double()>& uniform);

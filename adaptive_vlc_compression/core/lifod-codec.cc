@@ -12,8 +12,7 @@
 namespace lifod
 {
 
-size_t
-PreambleBits(const std::vector<Csc>& set)
+size_t PreambleBits(const std::vector<Csc>& set)
 {
     if (set.empty())
     {
@@ -22,8 +21,7 @@ PreambleBits(const std::vector<Csc>& set)
     return 8 + set.size() * 9;
 }
 
-HuffmanCodebook
-BuildHuffmanCodebook(const Bits& train, uint8_t symbolWidth)
+HuffmanCodebook BuildHuffmanCodebook(const Bits& train, uint8_t symbolWidth)
 {
     symbolWidth = std::min<uint8_t>(std::max<uint8_t>(symbolWidth, kMinPatternLen), kMaxPatternLen);
     const size_t symbolCount = size_t{1} << symbolWidth;
@@ -121,14 +119,12 @@ BuildHuffmanCodebook(const Bits& train, uint8_t symbolWidth)
     return book;
 }
 
-size_t
-HuffmanPreambleBits(const HuffmanCodebook& codebook)
+size_t HuffmanPreambleBits(const HuffmanCodebook& codebook)
 {
     return 3 + codebook.codeLengths.size() * 6 + 64;
 }
 
-Bits
-HuffmanEncode(const Bits& bits, const HuffmanCodebook& codebook)
+Bits HuffmanEncode(const Bits& bits, const HuffmanCodebook& codebook)
 {
     Bits encoded;
     const uint8_t width = codebook.symbolWidth;
@@ -153,8 +149,7 @@ HuffmanEncode(const Bits& bits, const HuffmanCodebook& codebook)
     return encoded;
 }
 
-Bits
-HuffmanDecode(const Bits& encoded, const HuffmanCodebook& codebook, size_t originalBitCount)
+Bits HuffmanDecode(const Bits& encoded, const HuffmanCodebook& codebook, size_t originalBitCount)
 {
     struct DecodeNode
     {
@@ -212,8 +207,7 @@ HuffmanDecode(const Bits& encoded, const HuffmanCodebook& codebook, size_t origi
     return decoded;
 }
 
-Bits
-CorruptBits(const Bits& in, double p, const std::function<double()>& uniform)
+Bits CorruptBits(const Bits& in, double p, const std::function<double()>& uniform)
 {
     Bits out = in;
     for (uint8_t& bit : out)
@@ -226,8 +220,7 @@ CorruptBits(const Bits& in, double p, const std::function<double()>& uniform)
     return out;
 }
 
-int64_t
-DpSavings(const Bits& b, const std::vector<Csc>& set)
+int64_t DpSavings(const Bits& b, const std::vector<Csc>& set)
 {
     const size_t n = b.size();
     if (set.empty() || n < 2)
@@ -258,8 +251,7 @@ DpSavings(const Bits& b, const std::vector<Csc>& set)
     return dp[n];
 }
 
-std::vector<Token>
-Encode(const Bits& b, const std::vector<Csc>& set)
+std::vector<Token> Encode(const Bits& b, const std::vector<Csc>& set)
 {
     // Record the best final token at each prefix, then walk choices backward to reconstruct it.
     const size_t n = b.size();
@@ -306,8 +298,7 @@ Encode(const Bits& b, const std::vector<Csc>& set)
     return rev;
 }
 
-Bits
-Decode(const std::vector<Token>& tokens, const std::vector<Csc>& set)
+Bits Decode(const std::vector<Token>& tokens, const std::vector<Csc>& set)
 {
     Bits out;
     out.reserve(tokens.size() * 2);
@@ -329,8 +320,7 @@ Decode(const std::vector<Token>& tokens, const std::vector<Csc>& set)
     return out;
 }
 
-std::vector<Token>
-CorruptTokens(const std::vector<Token>& in, size_t setSize, double pLit, double pCsc, const std::function<double()>& uniform)
+std::vector<Token> CorruptTokens(const std::vector<Token>& in, size_t setSize, double pLit, double pCsc, const std::function<double()>& uniform)
 {
     std::vector<Token> out = in;
     // A CSC error selects a different code uniformly; with no alternative, use a literal zero.
@@ -364,8 +354,7 @@ CorruptTokens(const std::vector<Token>& in, size_t setSize, double pLit, double 
     return out;
 }
 
-size_t
-PositionalBitErrors(const Bits& a, const Bits& b)
+size_t PositionalBitErrors(const Bits& a, const Bits& b)
 {
     const size_t m = std::min(a.size(), b.size());
     size_t err = 0;

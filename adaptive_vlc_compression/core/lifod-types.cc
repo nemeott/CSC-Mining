@@ -24,8 +24,7 @@ Csc::operator==(const Csc& other) const
 namespace
 {
 
-int
-HexNibble(char ch)
+int HexNibble(char ch)
 {
     if (ch >= '0' && ch <= '9')
     {
@@ -42,10 +41,9 @@ HexNibble(char ch)
     return -1;
 }
 
-} // namespace
+} 
 
-Bits
-BytesToBits(const std::vector<uint8_t>& bytes)
+Bits BytesToBits(const std::vector<uint8_t>& bytes)
 {
     Bits out;
     out.reserve(bytes.size() * 8);
@@ -59,8 +57,7 @@ BytesToBits(const std::vector<uint8_t>& bytes)
     return out;
 }
 
-bool
-LoadBitsFile(const std::string& path, Bits& out)
+bool LoadBitsFile(const std::string& path, Bits& out)
 {
     // Text files accept either a continuous bit string or hexadecimal bytes; raw files are bytes.
     const bool textBits = std::filesystem::path(path).extension() == ".txt";
@@ -177,8 +174,7 @@ LoadBitsFile(const std::string& path, Bits& out)
     return true;
 }
 
-std::vector<std::string>
-ListBitsFiles(const std::string& dir)
+std::vector<std::string> ListBitsFiles(const std::string& dir)
 {
     namespace fs = std::filesystem;
     std::vector<std::string> files;

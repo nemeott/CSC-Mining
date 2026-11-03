@@ -68,7 +68,6 @@ main(int argc, char* argv[])
     double distance = 3.0;
     double dimming = 0.5;
     double symbolRate = 400e3;
-    double noise = 3e-7;
     double csErrMult = 1.0;
     double miningBudgetMs = 1e9;
     double miningTimeScale = 0.0;
@@ -92,7 +91,6 @@ main(int argc, char* argv[])
     cmd.AddValue("distance", "Distance (m)", distance);
     cmd.AddValue("dimming", "Dimming level (0,1]", dimming);
     cmd.AddValue("symbolRate", "Raw OOK symbol rate (symbols/s)", symbolRate);
-    cmd.AddValue("noise", "Receiver noise std-dev (A)", noise);
     cmd.AddValue("csErrMult", "CSC symbol error multiplier", csErrMult);
     cmd.AddValue("miningBudgetMs", "Device mining budget (ms)", miningBudgetMs);
     cmd.AddValue("miningTimeScale", "Simulated delay per wall-clock mining second", miningTimeScale);
@@ -139,7 +137,6 @@ main(int argc, char* argv[])
     link->SetAttribute("Distance", DoubleValue(distance));
     link->SetAttribute("Dimming", DoubleValue(dimming));
     link->SetAttribute("SymbolRate", DoubleValue(symbolRate));
-    link->SetAttribute("NoiseStdA", DoubleValue(noise));
     link->SetAttribute("CsErrorMultiplier", DoubleValue(csErrMult));
     link->SetAttribute("MiningBudgetMs", DoubleValue(miningBudgetMs));
     link->SetAttribute("MiningTimeScale", DoubleValue(miningTimeScale));

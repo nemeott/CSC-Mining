@@ -10,12 +10,13 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <stdexcept>
 
 namespace lifod
 {
 
-bool
-ParseMethod(const std::string& s, Method& out)
+bool ParseMethod(const std::string& s, Method& out)
 {
     if (s == "ook")
     {
@@ -36,8 +37,7 @@ ParseMethod(const std::string& s, Method& out)
     return true;
 }
 
-std::string
-MethodName(Method m)
+std::string MethodName(Method m)
 {
     switch (m)
     {
@@ -51,13 +51,22 @@ MethodName(Method m)
     return "?";
 }
 
-WindowResult
-ProcessWindow(const ExperimentConfig& cfg, const Bits& train, const Bits& data, const std::function<double()>& uniform)
+double DataSymbolFraction(double dimming)
 {
+    return std::max(0.05, 1.0 - std::fabs(2.0 * dimming - 1.0));
+}
+
+WindowResult ProcessWindow(const ExperimentConfig& cfg, const Bits& train, const Bits& data, const std::function<double()>& uniform)
+{
+    if (!cfg.channelBer || !cfg.channelSnrDb)
+    {
+        throw std::invalid_argument("ProcessWindow requires SNR and BER from the ns-3 VLC model");
+    }
+
     WindowResult r;
     r.origBits = data.size();
-    r.pLit = QFunc(OokQArg(cfg.link, cfg.distanceM));
-    r.snrDb = SnrDb(cfg.link, cfg.distanceM);
+    r.pLit = *cfg.channelBer;
+    r.snrDb = *cfg.channelSnrDb;
     // CSC symbol errors are capped at one half; literal errors use the channel BER directly.
     const double pCsc = std::min(0.5, cfg.csErrMult * r.pLit);
 

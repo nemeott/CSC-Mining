@@ -16,14 +16,12 @@ namespace
 
 using Clock = std::chrono::steady_clock;
 
-double
-Since(Clock::time_point t0)
+double Since(Clock::time_point t0)
 {
     return std::chrono::duration<double>(Clock::now() - t0).count();
 }
 
-inline unsigned
-ValueAt(const Bits& b, size_t pos, uint8_t len)
+inline unsigned ValueAt(const Bits& b, size_t pos, uint8_t len)
 {
     unsigned v = 0;
     for (uint8_t k = 0; k < len; ++k)
@@ -33,18 +31,16 @@ ValueAt(const Bits& b, size_t pos, uint8_t len)
     return v;
 }
 
-uint8_t
-ClampLen(uint8_t len)
+uint8_t ClampLen(uint8_t len)
 {
     return std::min<uint8_t>(std::max<uint8_t>(len, kMinPatternLen), kMaxPatternLen);
 }
 
-} // namespace
+}
 
 CscMiner::~CscMiner() = default;
 
-MineResult
-GreedyMiner::Mine(const Bits& bits, const MinerParams& p) const
+MineResult GreedyMiner::Mine(const Bits& bits, const MinerParams& p) const
 {
     const auto t0 = Clock::now();
     MineResult r;
@@ -164,8 +160,7 @@ GreedyMiner::Mine(const Bits& bits, const MinerParams& p) const
     return r;
 }
 
-std::string
-GreedyMiner::Name() const
+std::string GreedyMiner::Name() const
 {
     return "greedy";
 }

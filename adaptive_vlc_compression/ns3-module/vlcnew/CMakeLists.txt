@@ -1,0 +1,35 @@
+build_lib(
+  LIBNAME vlcnew
+  SOURCE_FILES
+    model/vlcnew.cc
+    model/vlcNetDevice.cc
+    model/vlcchannel.cc
+    model/vlcMobilityModel.cc
+    model/VlcPropagationLoss.cc
+    model/vlcNetDeviceRX.cc
+    model/vlcNetDeviceTX.cc
+    model/VLC_SNR.cc
+    model/VLC-error-model.cc
+    helper/vlcnew-helper.cc
+    helper/vlcChannelHelper.cc
+    helper/vlcDeviceHelper.cc
+  HEADER_FILES
+    model/vlcnew.h
+    model/vlcNetDevice.h
+    model/vlcchannel.h
+    model/vlcMobilityModel.h
+    model/VlcPropagationLoss.h
+    model/vlcNetDeviceRX.h
+    model/vlcNetDeviceTX.h
+    model/VLC_SNR.h
+    model/VLC-error-model.h
+    helper/vlcnew-helper.h
+    helper/vlcChannelHelper.h
+    helper/vlcDeviceHelper.h
+  LIBRARIES_TO_LINK
+    ${libcore}
+    ${libnetwork}
+    ${libmobility}
+    ${libpropagation}
+    ${libpoint-to-point}
+)
