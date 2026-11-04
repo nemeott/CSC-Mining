@@ -66,7 +66,7 @@ MineResult GreedyMiner::Mine(const Bits& bits, const MinerParams& p) const {
                 }
 
                 size_t next_free[64];
-                const unsigned pattern_count = 1u << bit_pattern_length;
+                const unsigned pattern_count = 1U << bit_pattern_length;
                 for (unsigned bit_pattern_value = 0; bit_pattern_value < pattern_count; ++bit_pattern_value) {
                     next_free[bit_pattern_value] = bit_stream_fragment.start_idx;
                 }
@@ -75,7 +75,7 @@ MineResult GreedyMiner::Mine(const Bits& bits, const MinerParams& p) const {
                      bit_idx + bit_pattern_length <= bit_stream_fragment.end_idx; ++bit_idx) {
                     const unsigned bit_pattern_value = get_bit_pattern_value(bits, bit_idx, bit_pattern_length);
                     if (bit_idx >= next_free[bit_pattern_value]) {
-                        ++match_count[bit_pattern_length * 64 + bit_pattern_value];
+                        ++match_count[(bit_pattern_length * 64) + bit_pattern_value];
                         next_free[bit_pattern_value] = bit_idx + bit_pattern_length;
                     }
                 }
@@ -83,9 +83,9 @@ MineResult GreedyMiner::Mine(const Bits& bits, const MinerParams& p) const {
 
             for (uint8_t bit_pattern_length = kMinPatternLen; bit_pattern_length <= max_pattern_length;
                  ++bit_pattern_length) {
-                for (unsigned bit_pattern_value = 0; bit_pattern_value < (1u << bit_pattern_length);
+                for (unsigned bit_pattern_value = 0; bit_pattern_value < (1U << bit_pattern_length);
                      ++bit_pattern_value) {
-                    const size_t pattern_idx = bit_pattern_length * 64 + bit_pattern_value;
+                    const size_t pattern_idx = (bit_pattern_length * 64) + bit_pattern_value;
                     total_bonus[pattern_idx] +=
                         static_cast<uint64_t>(match_count[pattern_idx]) * (bit_pattern_length - 1);
                 }
@@ -98,8 +98,8 @@ MineResult GreedyMiner::Mine(const Bits& bits, const MinerParams& p) const {
         unsigned best_pattern_value = 0;
         for (uint8_t bit_pattern_length = kMinPatternLen; bit_pattern_length <= max_pattern_length;
              ++bit_pattern_length) {
-            for (unsigned bit_pattern_value = 0; bit_pattern_value < (1u << bit_pattern_length); ++bit_pattern_value) {
-                const uint64_t pattern_bonus = total_bonus[bit_pattern_length * 64 + bit_pattern_value];
+            for (unsigned bit_pattern_value = 0; bit_pattern_value < (1U << bit_pattern_length); ++bit_pattern_value) {
+                const uint64_t pattern_bonus = total_bonus[(bit_pattern_length * 64) + bit_pattern_value];
                 if (pattern_bonus > best_bonus) {
                     best_bonus = pattern_bonus;
                     best_pattern_length = bit_pattern_length;
@@ -140,7 +140,7 @@ MineResult GreedyMiner::Mine(const Bits& bits, const MinerParams& p) const {
     }
 
     // Record the peak memory usage and total mining time.
-    results.workingSetBytes = peak_fragment_count * sizeof(BitStreamFragment) + 7 * 64 * sizeof(uint32_t);
+    results.workingSetBytes = (peak_fragment_count * sizeof(BitStreamFragment)) + (7 * 64 * sizeof(uint32_t));
     results.miningSeconds = elapsed_seconds(start_time);
     return results;
 }

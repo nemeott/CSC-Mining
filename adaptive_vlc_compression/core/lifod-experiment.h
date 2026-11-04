@@ -22,7 +22,7 @@
 namespace lifod {
 
 /// @brief Compression method selected for an experiment.
-enum class Method {
+enum class Method : uint8_t {
     /// @brief Plain OOK without compression.
     kOok,
     /// @brief LiFOD greedy-mining baseline.

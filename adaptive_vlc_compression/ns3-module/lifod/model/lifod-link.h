@@ -67,18 +67,18 @@ class LifodLink : public Object {
     void Start();
 
     /// @brief Return accumulated link statistics.
-    const Stats& GetStats() const { return m_stats; }
+    [[nodiscard]] const Stats& GetStats() const { return m_stats; }
     /// @brief Return original bits delivered per simulated second.
-    double ThroughputBps() const;
+    [[nodiscard]] double ThroughputBps() const;
     /// @brief Return the measured positional bit error rate.
-    double Ber() const;
+    [[nodiscard]] double Ber() const;
     /// @brief Return correctly decoded bits per simulated second.
-    double GoodputBps() const;
+    [[nodiscard]] double GoodputBps() const;
 
     /// @brief Return the CSV column names for CsvRow().
     static std::string CsvHeader();
     /// @brief Format the current aggregate statistics as one CSV row.
-    std::string CsvRow() const;
+    [[nodiscard]] std::string CsvRow() const;
 
    private:
     /// @brief Process and schedule delivery of the next window, if any remain.

@@ -9,7 +9,6 @@
 
 #include <iomanip>
 #include <iostream>
-#include <sstream>
 
 #include "ns3/command-line.h"
 #include "ns3/core-module.h"

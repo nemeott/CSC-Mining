@@ -42,7 +42,7 @@ std::string MethodName(Method m) {
 
 double DataSymbolFraction(double dimming) {
     // Calculate the fraction of data symbols based on the dimming level.
-    return std::max(0.05, 1.0 - std::fabs(2.0 * dimming - 1.0));
+    return std::max(0.05, 1.0 - std::fabs((2.0 * dimming) - 1.0));
 }
 
 WindowResult ProcessWindow(const ExperimentConfig& cfg, const Bits& train, const Bits& data,

@@ -89,46 +89,88 @@ TypeId LifodLink::GetTypeId() {
             .SetParent<Object>()
             .SetGroupName("Lifod")
             .AddConstructor<LifodLink>()
-            .AddAttribute("Method", "ook | greedy | proposed", StringValue("proposed"),
-                          MakeStringAccessor(&LifodLink::m_method), MakeStringChecker())
-            .AddAttribute("Distance", "LED-to-photodiode distance (m)", DoubleValue(3.0),
-                          MakeDoubleAccessor(&LifodLink::m_distance), MakeDoubleChecker<double>(0.01))
-            .AddAttribute("Dimming", "Dimming level in (0,1]", DoubleValue(0.5),
-                          MakeDoubleAccessor(&LifodLink::m_dimming), MakeDoubleChecker<double>(0.01, 1.0))
-            .AddAttribute("SymbolRate", "Raw OOK symbol rate (symbols/s)", DoubleValue(400e3),
-                          MakeDoubleAccessor(&LifodLink::m_symbolRate), MakeDoubleChecker<double>(1.0))
-            .AddAttribute("MaxLen", "Longest greedy CSC pattern in bits (2..6)", UintegerValue(6),
-                          MakeUintegerAccessor(&LifodLink::m_maxLen), MakeUintegerChecker<uint32_t>(2, 6))
+            // clang-format off
+            .AddAttribute("Method",
+                          "ook | greedy | proposed",
+                          StringValue("proposed"),
+                          MakeStringAccessor(&LifodLink::m_method),
+                          MakeStringChecker())
+            .AddAttribute("Distance",
+                          "LED-to-photodiode distance (m)",
+                          DoubleValue(3.0),
+                          MakeDoubleAccessor(&LifodLink::m_distance),
+                          MakeDoubleChecker<double>(0.01))
+            .AddAttribute("Dimming",
+                          "Dimming level in (0,1]",
+                          DoubleValue(0.5),
+                          MakeDoubleAccessor(&LifodLink::m_dimming),
+                          MakeDoubleChecker<double>(0.01, 1.0))
+            .AddAttribute("SymbolRate",
+                          "Raw OOK symbol rate (symbols/s)",
+                          DoubleValue(400e3),
+                          MakeDoubleAccessor(&LifodLink::m_symbolRate),
+                          MakeDoubleChecker<double>(1.0))
+            .AddAttribute("MaxLen",
+                          "Longest greedy CSC pattern in bits (2..6)",
+                          UintegerValue(6),
+                          MakeUintegerAccessor(&LifodLink::m_maxLen),
+                          MakeUintegerChecker<uint32_t>(2, 6))
             .AddAttribute("MaxSymbolWidth",
                           "Maximum proposed Huffman input-symbol width (2..6; adaptive widths are 2/4/6)",
-                          UintegerValue(6), MakeUintegerAccessor(&LifodLink::m_maxSymbolWidth),
+                          UintegerValue(6),
+                          MakeUintegerAccessor(&LifodLink::m_maxSymbolWidth),
                           MakeUintegerChecker<uint32_t>(2, 6))
-            .AddAttribute("MaxCscs", "Maximum CSC set size (124 includes every pattern of length 2..6)",
-                          UintegerValue(lifod::kHardMaxCscs), MakeUintegerAccessor(&LifodLink::m_maxCscs),
+            .AddAttribute("MaxCscs",
+                          "Maximum CSC set size (124 includes every pattern of length 2..6)",
+                          UintegerValue(lifod::kHardMaxCscs),
+                          MakeUintegerAccessor(&LifodLink::m_maxCscs),
                           MakeUintegerChecker<uint32_t>(1, lifod::kHardMaxCscs))
-            .AddAttribute("FrameBits", "Resync granularity in original bits (0 = whole window is one frame)",
-                          UintegerValue(0), MakeUintegerAccessor(&LifodLink::m_frameBits),
+            .AddAttribute("FrameBits",
+                          "Resync granularity in original bits (0 = whole window is one frame)",
+                          UintegerValue(0),
+                          MakeUintegerAccessor(&LifodLink::m_frameBits),
                           MakeUintegerChecker<uint32_t>())
-            .AddAttribute(
-                "MinBonusRatio", "Stop mining when a round saves less than this fraction of original input bits",
-                DoubleValue(0.10), MakeDoubleAccessor(&LifodLink::m_minBonusRatio), MakeDoubleChecker<double>(0.0, 1.0))
+            .AddAttribute("MinBonusRatio",
+                          "Stop mining when a round saves less than this fraction of original input bits",
+                          DoubleValue(0.10),
+                          MakeDoubleAccessor(&LifodLink::m_minBonusRatio),
+                          MakeDoubleChecker<double>(0.0, 1.0))
             .AddAttribute("CsErrorMultiplier",
                           "CSC symbol error probability = min(0.5, this * literal-bit error probability)",
-                          DoubleValue(1.0), MakeDoubleAccessor(&LifodLink::m_csErrMult), MakeDoubleChecker<double>(0.0))
-            .AddAttribute("SnrHighDb", "Proposed mode: SNR (dB) at or above which 6-bit input symbols are allowed",
-                          DoubleValue(12.0), MakeDoubleAccessor(&LifodLink::m_snrHighDb), MakeDoubleChecker<double>())
-            .AddAttribute("SnrMidDb", "Proposed mode: SNR (dB) at or above which 4-bit input symbols are allowed",
-                          DoubleValue(8.0), MakeDoubleAccessor(&LifodLink::m_snrMidDb), MakeDoubleChecker<double>())
-            .AddAttribute("MiningBudgetMs", "Device codebook-build budget (ms); caps the Huffman input-symbol width",
-                          DoubleValue(1e9), MakeDoubleAccessor(&LifodLink::m_miningBudgetMs),
+                          DoubleValue(1.0),
+                          MakeDoubleAccessor(&LifodLink::m_csErrMult),
                           MakeDoubleChecker<double>(0.0))
-            .AddAttribute("TrainOnPrevious", "Mine on the previous window (true, realistic) or the current one (false)",
-                          BooleanValue(true), MakeBooleanAccessor(&LifodLink::m_trainOnPrevious), MakeBooleanChecker())
-            .AddAttribute("SkipFirstWindow", "Use the first window only as training data", BooleanValue(false),
-                          MakeBooleanAccessor(&LifodLink::m_skipFirstWindow), MakeBooleanChecker())
-            .AddAttribute("MiningTimeScale", "Simulated compute delay = measured mining seconds * this (0 = free)",
-                          DoubleValue(0.0), MakeDoubleAccessor(&LifodLink::m_miningTimeScale),
+            .AddAttribute("SnrHighDb",
+                          "Proposed mode: SNR (dB) at or above which 6-bit input symbols are allowed",
+                          DoubleValue(12.0),
+                          MakeDoubleAccessor(&LifodLink::m_snrHighDb),
+                          MakeDoubleChecker<double>())
+            .AddAttribute("SnrMidDb",
+                          "Proposed mode: SNR (dB) at or above which 4-bit input symbols are allowed",
+                          DoubleValue(8.0),
+                          MakeDoubleAccessor(&LifodLink::m_snrMidDb),
+                          MakeDoubleChecker<double>())
+            .AddAttribute("MiningBudgetMs",
+                          "Device codebook-build budget (ms); caps the Huffman input-symbol width",
+                          DoubleValue(1e9),
+                          MakeDoubleAccessor(&LifodLink::m_miningBudgetMs),
+                          MakeDoubleChecker<double>(0.0))
+            .AddAttribute("TrainOnPrevious",
+                          "Mine on the previous window (true, realistic) or the current one (false)",
+                          BooleanValue(true),
+                          MakeBooleanAccessor(&LifodLink::m_trainOnPrevious),
+                          MakeBooleanChecker())
+            .AddAttribute("SkipFirstWindow",
+                          "Use the first window only as training data",
+                          BooleanValue(false),
+                          MakeBooleanAccessor(&LifodLink::m_skipFirstWindow),
+                          MakeBooleanChecker())
+            .AddAttribute("MiningTimeScale",
+                          "Simulated compute delay = measured mining seconds * this (0 = free)",
+                          DoubleValue(0.0),
+                          MakeDoubleAccessor(&LifodLink::m_miningTimeScale),
                           MakeDoubleChecker<double>(0.0));
+    // clang-format on
     return tid;
 }
 

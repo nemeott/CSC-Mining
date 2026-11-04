@@ -15,7 +15,7 @@ size_t PreambleBits(const std::vector<Csc>& set) {
     if (set.empty()) {
         return 0;
     }
-    return 8 + set.size() * 9;
+    return 8 + (set.size() * 9);
 }
 
 HuffmanCodebook BuildHuffmanCodebook(const Bits& train, uint8_t symbolWidth) {
@@ -52,8 +52,8 @@ HuffmanCodebook BuildHuffmanCodebook(const Bits& train, uint8_t symbolWidth) {
     };
     // Reserve memory for the Huffman tree nodes to avoid reallocations.
     std::vector<Node> nodes;
-    nodes.reserve(symbolCount * 2 - 1);
-    std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> queue;
+    nodes.reserve((symbolCount * 2) - 1);
+    std::priority_queue<Entry, std::vector<Entry>, std::greater<>> queue;
     // Initialize the Huffman tree with leaf nodes for each symbol.
     for (size_t symbol = 0; symbol < symbolCount; ++symbol) {
         const int node = static_cast<int>(nodes.size());
@@ -84,8 +84,8 @@ HuffmanCodebook BuildHuffmanCodebook(const Bits& train, uint8_t symbolWidth) {
         if (nodes[node].symbol >= 0) {
             book.codeLengths[nodes[node].symbol] = depth;
         } else {
-            stack.push_back({nodes[node].left, static_cast<uint8_t>(depth + 1)});
-            stack.push_back({nodes[node].right, static_cast<uint8_t>(depth + 1)});
+            stack.emplace_back(nodes[node].left, static_cast<uint8_t>(depth + 1));
+            stack.emplace_back(nodes[node].right, static_cast<uint8_t>(depth + 1));
         }
     }
 
@@ -111,7 +111,7 @@ HuffmanCodebook BuildHuffmanCodebook(const Bits& train, uint8_t symbolWidth) {
     return book;
 }
 
-size_t HuffmanPreambleBits(const HuffmanCodebook& codebook) { return 3 + codebook.codeLengths.size() * 6 + 64; }
+size_t HuffmanPreambleBits(const HuffmanCodebook& codebook) { return 3 + (codebook.codeLengths.size() * 6) + 64; }
 
 Bits HuffmanEncode(const Bits& bits, const HuffmanCodebook& codebook) {
     Bits encoded;
@@ -168,7 +168,7 @@ Bits HuffmanDecode(const Bits& encoded, const HuffmanCodebook& codebook, size_t 
             break;
         }
         if (tree[node].symbol >= 0) {
-            const unsigned symbol = static_cast<unsigned>(tree[node].symbol);
+            const auto symbol = static_cast<unsigned>(tree[node].symbol);
             for (int k = width - 1; k >= 0; --k) {
                 decoded.push_back((symbol >> k) & 1);
             }
@@ -206,7 +206,7 @@ std::vector<Token> Encode(const Bits& b, const std::vector<Csc>& set) {
         int32_t best = dp[i - 1];
         for (size_t k = 0; k < set.size(); ++k) {
             const Csc& c = set[k];
-            if (i >= c.len && (w & ((1u << c.len) - 1)) == c.value) {
+            if (i >= c.len && (w & ((1U << c.len) - 1)) == c.value) {
                 const int32_t v = dp[i - c.len] + c.len - 1;
                 if (v > best) {
                     best = v;

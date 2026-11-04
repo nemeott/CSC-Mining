@@ -43,21 +43,28 @@ struct MineResult {
 /// @brief Abstract interface for a compensation-symbol mining strategy.
 class CscMiner {
    public:
+    CscMiner() = default;
+
+    CscMiner(const CscMiner&) = default;
+    CscMiner(CscMiner&&) = delete;
+    CscMiner& operator=(const CscMiner&) = default;
+    CscMiner& operator=(CscMiner&&) = delete;
+
     /// @brief Destroy a miner through its abstract interface.
     virtual ~CscMiner();
     /// @brief Mine a set of compensation symbols from a bit sequence.
-    virtual MineResult Mine(const Bits& bits, const MinerParams& params) const = 0;
+    [[nodiscard]] virtual MineResult Mine(const Bits& bits, const MinerParams& params) const = 0;
     /// @brief Return the miner's stable method name.
-    virtual std::string Name() const = 0;
+    [[nodiscard]] virtual std::string Name() const = 0;
 };
 
 /// @brief Greedy baseline implementation of the compensation-symbol miner.
 class GreedyMiner : public CscMiner {
    public:
     /// @brief Mine compensation symbols using the greedy baseline.
-    MineResult Mine(const Bits& bits, const MinerParams& params) const override;
+    [[nodiscard]] MineResult Mine(const Bits& bits, const MinerParams& params) const override;
     /// @brief Return the stable name "greedy".
-    std::string Name() const override;
+    [[nodiscard]] std::string Name() const override;
 };
 
 } // namespace lifod
