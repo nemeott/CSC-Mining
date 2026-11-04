@@ -13,12 +13,10 @@
  * @namespace lifod
  * Core types and algorithms for the LiFOD modulation scheme.
  */
-namespace lifod
-{
+namespace lifod {
 
 /// @brief Channel-quality thresholds for choosing an input-symbol width.
-struct LengthThresholds
-{
+struct LengthThresholds {
     /// @brief SNR threshold for selecting six-bit symbols.
     double snrHighDb = 25.0;
     /// @brief SNR threshold for selecting four-bit symbols.
@@ -26,8 +24,7 @@ struct LengthThresholds
 };
 
 /// @brief Device mining limits used to cap input-symbol width.
-struct DeviceBudget
-{
+struct DeviceBudget {
     /// @brief Maximum mining time budget in milliseconds.
     double miningBudgetMs = 1e9;
     /// @brief Estimated milliseconds required per candidate.
@@ -38,8 +35,9 @@ struct DeviceBudget
 uint8_t DeviceMaxSymbolWidth(const DeviceBudget& dev);
 
 /// @brief Choose a supported width from channel quality and configured limits.
-uint8_t AdaptiveSymbolWidth(double snrDb, const LengthThresholds& thr, const DeviceBudget& dev, uint8_t configuredMaxWidth);
+uint8_t AdaptiveSymbolWidth(double snrDb, const LengthThresholds& thr, const DeviceBudget& dev,
+                            uint8_t configuredMaxWidth);
 
-} 
+} // namespace lifod
 
 #endif

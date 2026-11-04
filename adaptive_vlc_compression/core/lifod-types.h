@@ -16,8 +16,7 @@
  * @namespace lifod
  * Core types and algorithms for the LiFOD modulation scheme.
  */
-namespace lifod
-{
+namespace lifod {
 
 /// @brief A bit sequence with one byte per bit, where each value is zero or one.
 using Bits = std::vector<uint8_t>;
@@ -30,8 +29,7 @@ constexpr uint8_t kMaxPatternLen = 6;
 constexpr size_t kHardMaxCscs = (1u << (kMaxPatternLen + 1)) - (1u << kMinPatternLen);
 
 /// @brief A compensation symbol code replacing a bit pattern, most-significant bit first.
-struct Csc
-{
+struct Csc {
     /// @brief Number of bits represented by this code.
     uint8_t len;
     /// @brief Bit pattern represented by this code.
@@ -41,8 +39,7 @@ struct Csc
 };
 
 /// @brief A transmitted literal bit or an index into a CSC set.
-struct Token
-{
+struct Token {
     /// @brief CSC index, or -1 when this token is a literal bit.
     int16_t csc;
     /// @brief Literal bit value, used when csc is -1.
@@ -56,6 +53,6 @@ bool LoadBitsFile(const std::string& path, Bits& out);
 /// @brief List supported bit-window files in a directory in sorted order.
 std::vector<std::string> ListBitsFiles(const std::string& dir);
 
-} 
+} // namespace lifod
 
 #endif

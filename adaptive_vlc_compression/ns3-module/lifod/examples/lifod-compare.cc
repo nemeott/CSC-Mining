@@ -7,30 +7,25 @@
  *   ./ns3 run "lifod-compare --data=/workspace/data/synth --method=proposed --distance=4"
  */
 
-#include "ns3/command-line.h"
-#include "ns3/core-module.h"
-#include "ns3/lifod-link.h"
-
 #include <iomanip>
 #include <iostream>
 #include <sstream>
 
+#include "ns3/command-line.h"
+#include "ns3/core-module.h"
+#include "ns3/lifod-link.h"
+
 using namespace ns3;
 
-namespace
-{
+namespace {
 
-std::string
-FormatCount(uint64_t value)
-{
+std::string FormatCount(uint64_t value) {
     // Add thousands separators for the human-readable summary without changing CSV values.
     const std::string digits = std::to_string(value);
     std::string formatted;
     formatted.reserve(digits.size() + digits.size() / 3);
-    for (size_t i = 0; i < digits.size(); ++i)
-    {
-        if (i > 0 && (digits.size() - i) % 3 == 0)
-        {
+    for (size_t i = 0; i < digits.size(); ++i) {
+        if (i > 0 && (digits.size() - i) % 3 == 0) {
             formatted += ',';
         }
         formatted += digits[i];
@@ -38,20 +33,15 @@ FormatCount(uint64_t value)
     return formatted;
 }
 
-std::string
-MethodLabel(const std::string& method)
-{
+std::string MethodLabel(const std::string& method) {
     // Keep machine-readable method names in options while showing descriptive labels to users.
-    if (method == "ook")
-    {
+    if (method == "ook") {
         return "OOK (uncompressed)";
     }
-    if (method == "greedy")
-    {
+    if (method == "greedy") {
         return "Greedy CSC (LIFOD baseline)";
     }
-    if (method == "proposed")
-    {
+    if (method == "proposed") {
         return "Proposed (adaptive Huffman)";
     }
     return method;
@@ -59,9 +49,7 @@ MethodLabel(const std::string& method)
 
 } // namespace
 
-int
-main(int argc, char* argv[])
-{
+int main(int argc, char* argv[]) {
     // Parse simulation options before constructing the link and loading its input windows.
     std::string dataDir = "data/synth";
     std::string method = "proposed";
@@ -100,8 +88,7 @@ main(int argc, char* argv[])
     cmd.AddValue("maxLen", "Max CSC length (2..6)", maxLen);
     cmd.AddValue("maxSymbolWidth", "Proposed Huffman input width cap (2/4/6)", maxSymbolWidth);
     cmd.AddValue("maxCscs", "Maximum CSC set size (default: all 124 patterns)", maxCscs);
-    cmd.AddValue("minBonusRatio",
-                 "Minimum savings per mining round as a fraction of original input bits",
+    cmd.AddValue("minBonusRatio", "Minimum savings per mining round as a fraction of original input bits",
                  minBonusRatio);
     cmd.AddValue("maxWindows", "Use at most this many windows (0 = all)", maxWindows);
     cmd.AddValue("frameBits", "Resync granularity in original bits (0 = whole window)", frameBits);
@@ -112,24 +99,20 @@ main(int argc, char* argv[])
     cmd.AddValue("header", "Print CSV header", header);
     cmd.AddValue("format", "Output format: human or csv", outputFormat);
     cmd.Parse(argc, argv);
-    NS_ABORT_MSG_IF(outputFormat != "human" && outputFormat != "csv",
-                    "format must be 'human' or 'csv'");
+    NS_ABORT_MSG_IF(outputFormat != "human" && outputFormat != "csv", "format must be 'human' or 'csv'");
 
     RngSeedManager::SetSeed(seed);
     RngSeedManager::SetRun(run);
 
     // Discard very short windows, which are not useful for the compression comparison.
     std::vector<lifod::Bits> windows;
-    for (const auto& f : lifod::ListBitsFiles(dataDir))
-    {
+    for (const auto& f : lifod::ListBitsFiles(dataDir)) {
         lifod::Bits b;
         NS_ABORT_MSG_IF(!lifod::LoadBitsFile(f, b), "failed to load bit window " << f);
-        if (b.size() >= 16)
-        {
+        if (b.size() >= 16) {
             windows.push_back(std::move(b));
         }
-        if (maxWindows && windows.size() >= maxWindows)
-        {
+        if (maxWindows && windows.size() >= maxWindows) {
             break;
         }
     }
@@ -160,56 +143,39 @@ main(int argc, char* argv[])
     Simulator::Destroy();
 
     // Render either a stable CSV record or a labeled summary after all events complete.
-    if (outputFormat == "csv")
-    {
-        if (header)
-        {
+    if (outputFormat == "csv") {
+        if (header) {
             std::cout << LifodLink::CsvHeader() << "\n";
         }
         std::cout << link->CsvRow() << "\n";
-    }
-    else
-    {
+    } else {
         const auto& stats = link->GetStats();
         const double meanWidth = stats.windows ? stats.symbolWidthSum / stats.windows : 0.0;
         const double meanEntries = stats.windows ? stats.codebookEntrySum / stats.windows : 0.0;
-        const double meanMiningMs =
-            stats.windows ? 1000.0 * stats.miningSecondsTotal / stats.windows : 0.0;
+        const double meanMiningMs = stats.windows ? 1000.0 * stats.miningSecondsTotal / stats.windows : 0.0;
         const double throughputKbps = link->ThroughputBps() / 1000.0;
         const double goodputKbps = link->GoodputBps() / 1000.0;
 
         std::cout << "\nLIFOD simulation results\n"
                   << "------------------------\n"
                   << "Method:                 " << MethodLabel(method) << "\n"
-                  << "Link distance:          " << std::fixed << std::setprecision(2) << distance
-                  << " m\n"
+                  << "Link distance:          " << std::fixed << std::setprecision(2) << distance << " m\n"
                   << "Dimming:                " << std::setprecision(2) << dimming << "\n"
                   << "Windows processed:      " << FormatCount(stats.windows) << "\n"
                   << "Original data:          " << FormatCount(stats.origBits) << " bits\n"
-                  << "Transmitted:            " << FormatCount(stats.wireSymbols)
-                  << " symbols\n"
-                  << "Simulated time:         " << std::setprecision(3) << stats.elapsedS
-                  << " s\n"
-                  << "Throughput:             " << std::setprecision(2) << throughputKbps
-                  << " kb/s\n"
+                  << "Transmitted:            " << FormatCount(stats.wireSymbols) << " symbols\n"
+                  << "Simulated time:         " << std::setprecision(3) << stats.elapsedS << " s\n"
+                  << "Throughput:             " << std::setprecision(2) << throughputKbps << " kb/s\n"
                   << "Goodput:                " << goodputKbps << " kb/s\n"
                   << "Bit error rate (BER):   " << std::setprecision(6) << link->Ber() << "\n"
-                  << "Mean mining time:       " << std::setprecision(3) << meanMiningMs
-                  << " ms/window\n"
+                  << "Mean mining time:       " << std::setprecision(3) << meanMiningMs << " ms/window\n"
                   << "Peak working memory:    " << FormatCount(stats.memBytesMax) << " bytes\n";
-        if (method == "proposed")
-        {
-            std::cout << "Input symbol width:     " << std::setprecision(1) << meanWidth
-                      << " bits (mean)\n"
-                      << "Huffman codebook size:  " << std::setprecision(1) << meanEntries
-                      << " entries (mean)\n";
-        }
-        else if (method == "greedy")
-        {
-            std::cout << "Maximum CSC length:     " << std::setprecision(1) << meanWidth
-                      << " bits (mean)\n"
-                      << "CSC set size:           " << std::setprecision(1) << meanEntries
-                      << " codes (mean)\n";
+        if (method == "proposed") {
+            std::cout << "Input symbol width:     " << std::setprecision(1) << meanWidth << " bits (mean)\n"
+                      << "Huffman codebook size:  " << std::setprecision(1) << meanEntries << " entries (mean)\n";
+        } else if (method == "greedy") {
+            std::cout << "Maximum CSC length:     " << std::setprecision(1) << meanWidth << " bits (mean)\n"
+                      << "CSC set size:           " << std::setprecision(1) << meanEntries << " codes (mean)\n";
         }
         std::cout << "Estimated link SNR:     " << std::setprecision(2) << stats.snrDb << " dB\n";
     }

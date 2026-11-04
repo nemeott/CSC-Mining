@@ -7,24 +7,22 @@
 #ifndef LIFOD_EXPERIMENT_H
 #define LIFOD_EXPERIMENT_H
 
-#include "lifod-length.h"
-#include "lifod-miner.h"
-#include "lifod-types.h"
-
 #include <functional>
 #include <optional>
 #include <string>
+
+#include "lifod-length.h"
+#include "lifod-miner.h"
+#include "lifod-types.h"
 
 /**
  * @namespace lifod
  * Core types and algorithms for the LiFOD modulation scheme.
  */
-namespace lifod
-{
+namespace lifod {
 
 /// @brief Compression method selected for an experiment.
-enum class Method
-{
+enum class Method {
     /// @brief Plain OOK without compression.
     kOok,
     /// @brief LiFOD greedy-mining baseline.
@@ -39,8 +37,7 @@ bool ParseMethod(const std::string& s, Method& out);
 std::string MethodName(Method m);
 
 /// @brief Configuration for one simulated experiment.
-struct ExperimentConfig
-{
+struct ExperimentConfig {
     /// @brief Compression method used for the experiment.
     Method method = Method::kProposed;
     /// @brief Limits and thresholds for compensation-symbol mining.
@@ -64,8 +61,7 @@ struct ExperimentConfig
 };
 
 /// @brief Measured output and error statistics for one processed window.
-struct WindowResult
-{
+struct WindowResult {
     /// @brief Number of original data bits.
     size_t origBits = 0;
     /// @brief Number of transmitted symbols, including the estimated preamble.
@@ -90,8 +86,9 @@ struct WindowResult
 double DataSymbolFraction(double dimming);
 
 /// @brief Train, encode, transmit, decode, and measure one bit window.
-WindowResult ProcessWindow(const ExperimentConfig& cfg, const Bits& train, const Bits& data, const std::function<double()>& uniform);
+WindowResult ProcessWindow(const ExperimentConfig& cfg, const Bits& train, const Bits& data,
+                           const std::function<double()>& uniform);
 
-} 
+} // namespace lifod
 
 #endif

@@ -7,23 +7,21 @@
 #ifndef LIFOD_CODEC_H
 #define LIFOD_CODEC_H
 
-#include "lifod-types.h"
-
 #include <functional>
+
+#include "lifod-types.h"
 
 /**
  * @namespace lifod
  * Core types and algorithms for the LiFOD modulation scheme.
  */
-namespace lifod
-{
+namespace lifod {
 
 /// @brief Calculate the preamble size for a CSC set.
 size_t PreambleBits(const std::vector<Csc>& set);
 
 /// @brief Canonical Huffman codes and lengths for fixed-width input symbols.
-struct HuffmanCodebook
-{
+struct HuffmanCodebook {
     /// @brief Number of bits in each input symbol.
     uint8_t symbolWidth = 2;
     /// @brief Huffman code length for each symbol.
@@ -54,11 +52,12 @@ std::vector<Token> Encode(const Bits& bits, const std::vector<Csc>& set);
 Bits Decode(const std::vector<Token>& tokens, const std::vector<Csc>& set);
 
 /// @brief Apply independent literal-bit and CSC-symbol errors to a token sequence.
-std::vector<Token> CorruptTokens(const std::vector<Token>& in, size_t setSize, double pLit, double pCsc, const std::function<double()>& uniform);
+std::vector<Token> CorruptTokens(const std::vector<Token>& in, size_t setSize, double pLit, double pCsc,
+                                 const std::function<double()>& uniform);
 
 /// @brief Count positional errors, including missing or extra decoded bits.
 size_t PositionalBitErrors(const Bits& original, const Bits& decoded);
 
-} 
+} // namespace lifod
 
 #endif

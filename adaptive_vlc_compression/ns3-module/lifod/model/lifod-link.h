@@ -7,17 +7,15 @@
 #ifndef LIFOD_LINK_H
 #define LIFOD_LINK_H
 
-#include "lifod-experiment.h"
+#include <string>
+#include <vector>
 
+#include "lifod-experiment.h"
 #include "ns3/nstime.h"
 #include "ns3/object.h"
 #include "ns3/random-variable-stream.h"
 
-#include <string>
-#include <vector>
-
-namespace ns3
-{
+namespace ns3 {
 
 /**
  * @brief A point-to-point VLC link whose airtime and errors come from the LiFOD core.
@@ -30,9 +28,8 @@ namespace ns3
  * wireSymbols / dataSymbolRate seconds of simulated time, corrupted, decoded and compared.
  * Windows are sent back to back.
  */
-class LifodLink : public Object
-{
-  public:
+class LifodLink : public Object {
+   public:
     /// @brief Register the ns-3 attributes and constructor for this object type.
     static TypeId GetTypeId();
     /// @brief Create a link and initialize its random-variable stream.
@@ -41,8 +38,7 @@ class LifodLink : public Object
     ~LifodLink() override;
 
     /// @brief Accumulated measurements for all windows delivered by the link.
-    struct Stats
-    {
+    struct Stats {
         /// @brief Number of windows delivered.
         uint64_t windows = 0;
         /// @brief Total number of original data bits.
@@ -84,7 +80,7 @@ class LifodLink : public Object
     /// @brief Format the current aggregate statistics as one CSV row.
     std::string CsvRow() const;
 
-  private:
+   private:
     /// @brief Process and schedule delivery of the next window, if any remain.
     void ProcessNext();
     /// @brief Accumulate a completed window and schedule the following one.
