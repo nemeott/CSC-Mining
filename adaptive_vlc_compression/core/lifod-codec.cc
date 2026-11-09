@@ -162,7 +162,7 @@ Bits HuffmanDecode(const Bits& encoded, const HuffmanCodebook& codebook, size_t 
     decoded.reserve(expectedSymbols * width);
     int node = 0;
     size_t symbols = 0;
-    for (uint8_t bit : encoded) {
+    for (bool bit : encoded) {
         node = tree[node].child[bit & 1];
         if (node < 0) {
             break;
@@ -186,9 +186,9 @@ Bits HuffmanDecode(const Bits& encoded, const HuffmanCodebook& codebook, size_t 
 Bits CorruptBits(const Bits& in, double p, const std::function<double()>& uniform) {
     Bits out = in;
     // Apply bit errors with the given probability using the uniform random function.
-    for (uint8_t& bit : out) {
+    for (size_t i = 0; i < out.size(); ++i) {
         if (p > 0 && uniform() < p) {
-            bit ^= 1;
+            out[i] = out[i] ^ 1;
         }
     }
     return out;

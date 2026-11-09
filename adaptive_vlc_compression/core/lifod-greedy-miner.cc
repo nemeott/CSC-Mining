@@ -1,42 +1,18 @@
 /**
- * @file lifod-miner.cc
+ * @file lifod-greedy-miner.cc
  * @author Nathan Emeott
  * @author Wyatt Cliff
  * @brief Implementations for LiFOD compensation-symbol miners.
  */
 
+#include "lifod-greedy-miner.h"
+
 #include "lifod-miner.h"
 
-#include <algorithm>
-#include <chrono>
-
 namespace lifod {
-namespace {
-
-using Clock = std::chrono::steady_clock;
-
-double elapsed_seconds(Clock::time_point start_time) {
-    return std::chrono::duration<double>(Clock::now() - start_time).count();
-}
-
-unsigned get_bit_pattern_value(const Bits& bit_stream, size_t bit_idx, uint8_t bit_pattern_length) {
-    unsigned bit_pattern_value = 0;
-    for (uint8_t pattern_bit_idx = 0; pattern_bit_idx < bit_pattern_length; ++pattern_bit_idx) {
-        bit_pattern_value = (bit_pattern_value << 1) | bit_stream[bit_idx + pattern_bit_idx];
-    }
-    return bit_pattern_value;
-}
-
-uint8_t clamp_pattern_length(uint8_t bit_pattern_length) {
-    return std::min<uint8_t>(std::max<uint8_t>(bit_pattern_length, kMinPatternLen), kMaxPatternLen);
-}
-
-} // namespace
-
-CscMiner::~CscMiner() = default;
 
 MineResult GreedyMiner::Mine(const Bits& bits, const MinerParams& p) const {
-    const auto start_time = Clock::now();
+    const auto start_time = std::chrono::steady_clock::now();
     MineResult results;
 
     struct BitStreamFragment {

@@ -1,6 +1,7 @@
 /**
  * @file lifod-experiment.cc
  * @author Wyatt Cliff
+ * @author Nathan Emeott
  * @brief Implementation of LiFOD window processing and method utilities.
  */
 
@@ -12,6 +13,8 @@
 #include <stdexcept>
 
 #include "lifod-codec.h"
+#include "lifod-greedy-miner.h"
+#include "lifod-optimal-miner.h"
 
 namespace lifod {
 
@@ -20,6 +23,8 @@ bool ParseMethod(const std::string& s, Method& out) {
         out = Method::kOok;
     } else if (s == "greedy") {
         out = Method::kGreedy;
+    } else if (s == "optimal") {
+        out = Method::kOptimal;
     } else if (s == "proposed") {
         out = Method::kProposed;
     } else {
@@ -34,6 +39,8 @@ std::string MethodName(Method m) {
             return "ook";
         case Method::kGreedy:
             return "greedy";
+        case Method::kOptimal:
+            return "optimal";
         case Method::kProposed:
             return "proposed";
     }
@@ -70,6 +77,13 @@ WindowResult ProcessWindow(const ExperimentConfig& cfg, const Bits& train, const
             break;
         case Method::kGreedy: {
             MineResult m = GreedyMiner().Mine(train, mp);
+            set = m.set;
+            r.miningSeconds = m.miningSeconds;
+            r.workingSetBytes = m.workingSetBytes;
+            break;
+        }
+        case Method::kOptimal: {
+            MineResult m = OptimalMiner().Mine(train, mp);
             set = m.set;
             r.miningSeconds = m.miningSeconds;
             r.workingSetBytes = m.workingSetBytes;

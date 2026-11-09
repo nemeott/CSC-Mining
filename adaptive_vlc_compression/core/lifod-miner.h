@@ -5,9 +5,10 @@
  * @brief Public declarations for LiFOD compensation-symbol mining.
  */
 
-#ifndef LIFOD_MINER_H
-#define LIFOD_MINER_H
+#pragma once
 
+#include <algorithm>
+#include <chrono>
 #include <string>
 
 #include "lifod-types.h"
@@ -17,6 +18,22 @@
  * Core types and algorithms for the LiFOD modulation scheme.
  */
 namespace lifod {
+
+inline double elapsed_seconds(std::chrono::steady_clock::time_point start_time) {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - start_time).count();
+}
+
+inline unsigned get_bit_pattern_value(const Bits& bit_stream, size_t bit_idx, uint8_t bit_pattern_length) {
+    unsigned bit_pattern_value = 0;
+    for (uint8_t pattern_bit_idx = 0; pattern_bit_idx < bit_pattern_length; ++pattern_bit_idx) {
+        bit_pattern_value = (bit_pattern_value << 1) | bit_stream[bit_idx + pattern_bit_idx];
+    }
+    return bit_pattern_value;
+}
+
+inline uint8_t clamp_pattern_length(uint8_t bit_pattern_length) {
+    return std::min<uint8_t>(std::max<uint8_t>(bit_pattern_length, kMinPatternLen), kMaxPatternLen);
+}
 
 /// @brief Configuration limits for compensation-symbol mining.
 struct MinerParams {
@@ -44,29 +61,17 @@ struct MineResult {
 class CscMiner {
    public:
     CscMiner() = default;
+    virtual ~CscMiner() = default;
 
     CscMiner(const CscMiner&) = default;
     CscMiner(CscMiner&&) = delete;
     CscMiner& operator=(const CscMiner&) = default;
     CscMiner& operator=(CscMiner&&) = delete;
 
-    /// @brief Destroy a miner through its abstract interface.
-    virtual ~CscMiner();
     /// @brief Mine a set of compensation symbols from a bit sequence.
     [[nodiscard]] virtual MineResult Mine(const Bits& bits, const MinerParams& params) const = 0;
     /// @brief Return the miner's stable method name.
     [[nodiscard]] virtual std::string Name() const = 0;
 };
 
-/// @brief Greedy baseline implementation of the compensation-symbol miner.
-class GreedyMiner : public CscMiner {
-   public:
-    /// @brief Mine compensation symbols using the greedy baseline.
-    [[nodiscard]] MineResult Mine(const Bits& bits, const MinerParams& params) const override;
-    /// @brief Return the stable name "greedy".
-    [[nodiscard]] std::string Name() const override;
-};
-
 } // namespace lifod
-
-#endif

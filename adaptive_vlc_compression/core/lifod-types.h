@@ -1,11 +1,11 @@
 /**
  * @file lifod-types.h
  * @author Wyatt Cliff
+ * @author Nathan Emeott
  * @brief Shared LiFOD bitstream and codeword types.
  */
 
-#ifndef LIFOD_TYPES_H
-#define LIFOD_TYPES_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -19,7 +19,7 @@
 namespace lifod {
 
 /// @brief A bit sequence with one byte per bit, where each value is zero or one.
-using Bits = std::vector<uint8_t>;
+using Bits = std::vector<bool>;
 
 /// @brief Shortest supported compensation symbol code length.
 constexpr uint8_t kMinPatternLen = 2;
@@ -54,5 +54,3 @@ bool LoadBitsFile(const std::string& path, Bits& out);
 std::vector<std::string> ListBitsFiles(const std::string& dir);
 
 } // namespace lifod
-
-#endif

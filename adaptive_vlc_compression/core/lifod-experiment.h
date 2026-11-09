@@ -27,6 +27,8 @@ enum class Method : uint8_t {
     kOok,
     /// @brief LiFOD greedy-mining baseline.
     kGreedy,
+    /// @brief LiFOD but not greedy.
+    kOptimal,
     /// @brief Adaptive input-symbol width with Huffman coding.
     kProposed
 };

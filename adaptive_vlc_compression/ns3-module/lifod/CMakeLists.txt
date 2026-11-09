@@ -7,7 +7,8 @@ build_lib(
     model/lifod-link.cc
     model/lifod-types.cc
     model/lifod-codec.cc
-    model/lifod-miner.cc
+    model/lifod-greedy-miner.cc
+    model/lifod-optimal-miner.cc
     model/lifod-length.cc
     model/lifod-experiment.cc
   HEADER_FILES
@@ -15,6 +16,8 @@ build_lib(
     model/lifod-types.h
     model/lifod-codec.h
     model/lifod-miner.h
+    model/lifod-greedy-miner.h
+    model/lifod-optimal-miner.h
     model/lifod-length.h
     model/lifod-experiment.h
   LIBRARIES_TO_LINK ${libcore} ${libvlcnew}
