@@ -7,117 +7,348 @@
 
 #include "lifod-optimal-miner.h"
 
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <stdexcept>
+#include <vector>
+
 #include "lifod-miner.h"
+#include "lifod-types.h"
 
 namespace lifod {
+namespace {
+
+// Flip to false to silence the per-phase report on stderr
+constexpr bool kProfile = true;
+
+constexpr uint8_t kMaxSupportedLen = 8; // Windows are one byte per position
+constexpr size_t kValueStride = 256;    // Table index = length * 256 + value
+constexpr size_t kTableSize = (kMaxSupportedLen + 1) * kValueStride;
+constexpr size_t kCheckpointBits = size_t{1} << 20; // spacing of greedy-count snapshots
+
+struct Lap {
+    std::chrono::steady_clock::time_point time = std::chrono::steady_clock::now();
+    double ms() {
+        const auto now = std::chrono::steady_clock::now();
+        const double difference = std::chrono::duration<double, std::milli>(now - time).count();
+        time = now;
+        return difference;
+    }
+};
+
+struct Profile {
+    double windows_ms = 0, collect_ms = 0, sort_ms = 0, pairs_ms = 0;
+    size_t num_candidates = 0;
+    size_t pairs_run = 0, pairs_aborted = 0;
+    double aborted_scan_fraction_sum = 0; ///< For aborted pairs: fraction of the stream scanned
+    size_t outer_visited = 0, inner_visited = 0, inner_pruned_by_bound = 0;
+};
+
+struct Candidate {
+    uint8_t pattern_length;
+    uint32_t pattern_value;
+    uint64_t solo_bonus;         ///< Greedy match count * (length - 1)
+    uint32_t num_greedy_matches; ///< Greedy non-overlapping match count over the whole stream
+};
+
+/// Whether or not the pattern's solo bonus meets the minimum ratio requirement for inclusion in the candidate set.
+bool meets_ratio(const uint64_t bonus, const size_t num_bits, const double min_ratio) {
+    return bonus > 0 && static_cast<double>(bonus) / num_bits >= min_ratio;
+}
+
+/// Smallest bonus that `meets_ratio()` accepts (robust to floating-point rounding).
+uint64_t min_bonus_for_ratio(const size_t num_bits, const double min_ratio) {
+    // Smallest number so that bonus / num_bits >= min_ratio, rounded up to the next integer.
+    uint64_t min = min_ratio > 0 ? static_cast<uint64_t>(std::ceil(min_ratio * static_cast<double>(num_bits))) : 1;
+    min = std::max<uint64_t>(min, 1);
+
+    // Adjust min to the smallest value that meets the ratio, in case of rounding errors.
+    while (!meets_ratio(min, num_bits, min_ratio)) {
+        ++min;
+    }
+    while (min > 1 && meets_ratio(min - 1, num_bits, min_ratio)) {
+        --min;
+    }
+
+    return min;
+}
+
+/// Descending solo bonus for pair-search pruning; ties broken by length, then value.
+bool candidate_comes_first(const Candidate& left, const Candidate& right) {
+    if (left.solo_bonus != right.solo_bonus) {
+        return left.solo_bonus > right.solo_bonus;
+    }
+    if (left.pattern_length != right.pattern_length) {
+        return left.pattern_length < right.pattern_length;
+    }
+    return left.pattern_value < right.pattern_value;
+}
+
+/// window[p] = bits p..p+M-1 packed MSB-first, zero-padded past the end
+/// The value of a length-l pattern at p is window[p] >> (M - l).
+/// Costs n bytes and one bit read per position.
+std::vector<uint8_t> build_windows(const Bits& bits, const uint8_t max_length) {
+    const size_t num_bits = bits.size();
+    std::vector<uint8_t> window(num_bits);
+
+    uint8_t next = 0; // window[p + 1]
+    for (size_t bit_idx = num_bits; bit_idx-- > 0;) {
+        // TODO: Does this need get_bit_pattern_value?
+        const auto bit = static_cast<uint8_t>(get_bit_pattern_value(bits, bit_idx, 1) & 1U);
+        next = static_cast<uint8_t>((bit << (max_length - 1)) | (next >> 1));
+        window[bit_idx] = next;
+    }
+
+    return window;
+}
+
+struct Scan {
+    std::vector<Candidate> candidates;
+    /// Greedy match counts of every (length, value), snapshotted before scan position k * kCheckpointBits.
+    /// Used for exact upper bounds in the pair DP.
+    std::vector<uint32_t> snapshots;
+    size_t num_snapshots = 0;
+};
+
+/// One pass over the stream updates all pattern lengths together.
+/// Only keeps candidates whose solo bonus passes the ratio: can be the first CSC or the second.
+Scan collect_candidates(const std::vector<uint8_t>& window, const uint8_t max_length, const double min_ratio) {
+    const size_t window_size = window.size();
+    Scan scan;
+    std::vector<uint32_t> next_free(kTableSize, 0);
+    std::vector<uint32_t> greedy(kTableSize, 0);
+
+    const auto visit = [&](const size_t window_idx, const uint8_t max_length_here) {
+        const unsigned bit = window[window_idx];
+        for (uint8_t len = kMinPatternLen; len <= max_length_here; ++len) {
+            const size_t idx = (len * kValueStride) + (bit >> (max_length - len));
+            if (window_idx >= next_free[idx]) {
+                ++greedy[idx];
+                next_free[idx] = static_cast<uint32_t>(window_idx + len);
+            }
+        }
+    };
+
+    // Visit every position in the window, but only consider patterns that fit.
+    size_t window_idx = 0;
+    if (window_size >= max_length) {
+        const size_t last_full = window_size - max_length; // Every length fits for window_idx <= last_full
+        for (size_t base = 0; base <= last_full; base += kCheckpointBits) {
+            scan.snapshots.insert(scan.snapshots.end(), greedy.begin(), greedy.end());
+            ++scan.num_snapshots;
+            const size_t end = std::min(base + kCheckpointBits - 1, last_full);
+            for (window_idx = base; window_idx <= end; ++window_idx) {
+                visit(window_idx, max_length);
+            }
+        }
+        window_idx = last_full + 1;
+    }
+    // Handle the tail of the window, where some lengths do not fit.
+    for (; window_idx + kMinPatternLen <= window_size; ++window_idx) {
+        visit(window_idx, static_cast<uint8_t>(std::min<size_t>(max_length, window_size - window_idx)));
+    }
+
+    // Convert greedy match counts to solo bonuses and filter by ratio.
+    for (uint8_t pattern_length = kMinPatternLen; pattern_length <= max_length; ++pattern_length) {
+        for (uint32_t pattern_value = 0; pattern_value < (1U << pattern_length); ++pattern_value) {
+            const uint32_t num_greedy_matches = greedy[(pattern_length * kValueStride) + pattern_value];
+            const uint64_t solo_bonus = uint64_t{num_greedy_matches} * (pattern_length - 1);
+            if (meets_ratio(solo_bonus, window_size, min_ratio))
+                scan.candidates.push_back({pattern_length, pattern_value, solo_bonus, num_greedy_matches});
+        }
+    }
+
+    return scan;
+}
+
+struct PairContext {
+    const uint8_t* window;
+    size_t n;
+    uint8_t M;
+    const std::vector<uint32_t>* snapshots;
+    size_t num_snapshots;
+};
+
+/// Exact best bonus using both patterns with non-overlapping matches, computed from the windows.
+/// Returns false if the pair provably cannot reach the target.
+bool compute_pair_bonus(const PairContext& context, const Candidate& a, const Candidate& b, const uint64_t target,
+                        uint64_t& result, double& scan_fraction_at_abort) {
+    const uint8_t* window = context.window; // ! TODO: Don't use raw pointers
+    const size_t n = context.n;             // ! TODO: Better names
+    const size_t M = context.M;
+    const size_t a_length = a.pattern_length;
+    const size_t b_length = b.pattern_length;
+    const auto sa = static_cast<unsigned>(M - a_length);
+    const auto sb = static_cast<unsigned>(M - b_length);
+    const unsigned a_value = a.pattern_value;
+    const unsigned b_value = b.pattern_value;
+    const uint64_t wa = a_length - 1;
+    const uint64_t wb = b_length - 1;
+    const size_t idx_a = (a_length * kValueStride) + a.pattern_value;
+    const size_t idx_b = (b_length * kValueStride) + b.pattern_value;
+
+    std::array<uint64_t, 16> ring{}; // Circular buffer of the last 16 DP results, indexed by e & 15.
+    uint64_t best = 0;
+
+    // Head: positions where a match may not fit yet.
+    size_t i = 1;
+    for (; i < M && i <= n; ++i) {
+        uint64_t candidate = best;
+        if (i >= a_length && (window[i - a_length] >> sa) == a_value) {
+            candidate = std::max(candidate, ring[(i - a_length) & 15] + wa);
+        }
+        if (i >= b_length && (window[i - b_length] >> sb) == b_value) {
+            candidate = std::max(candidate, ring[(i - b_length) & 15] + wb);
+        }
+        best = candidate;
+        ring[i & 15] = best;
+    }
+
+    // Tail: positions where both matches fit, with greedy-count snapshots for early abort.
+    size_t k = 0;
+    size_t next_check = 2 * M;
+    while (i <= n) {
+        const size_t segment_end = std::min(next_check, n);
+        for (; i <= segment_end; ++i) {
+            uint64_t candidate = best;
+            if ((window[i - a_length] >> sa) == a_value) {
+                candidate = std::max(candidate, ring[(i - a_length) & 15] + wa);
+            }
+            if ((window[i - b_length] >> sb) == b_value) {
+                candidate = std::max(candidate, ring[(i - b_length) & 15] + wb);
+            }
+            best = candidate;
+            ring[i & 15] = best;
+        }
+        if (segment_end == next_check && k < context.num_snapshots) {
+            const uint32_t* snapshots = context.snapshots->data() + (k * kTableSize);
+            const uint64_t bound = best + (uint64_t{a.num_greedy_matches - snapshots[idx_a]} * wa) +
+                                   (uint64_t{b.num_greedy_matches - snapshots[idx_b]} * wb);
+            if (bound < target) {
+                scan_fraction_at_abort = static_cast<double>(segment_end) / static_cast<double>(n);
+                return false;
+            }
+        }
+        ++k;
+        next_check += kCheckpointBits;
+    }
+    result = best;
+    return true;
+}
+
+struct BestChoice {
+    uint64_t bonus;
+    size_t first;
+    size_t second;
+};
+
+/// Ratio rules are enforced here, so the new candidate is always a valid result.
+/// The first CSC clears the ratio, the second by its marginal gain over it.
+void search_pairs(const std::vector<Candidate>& candidates, const PairContext& context, const double min_ratio,
+                  BestChoice& best, Profile& profile) {
+    const uint64_t min_marginal = min_bonus_for_ratio(context.n, min_ratio);
+    for (size_t i = 0; i + 1 < candidates.size(); ++i) {
+        const Candidate& a = candidates[i];
+        if (2 * a.solo_bonus <= best.bonus) {
+            break; // every partner has solo_bonus <= a.solo_bonus
+        }
+        ++profile.outer_visited;
+        for (size_t j = i + 1; j < candidates.size(); ++j) {
+            const Candidate& b = candidates[j];
+            ++profile.inner_visited;
+            if (a.solo_bonus + b.solo_bonus <= best.bonus) {
+                ++profile.inner_pruned_by_bound;
+                break;
+            }
+            // A pair wins only if it beats the current best and its gain clears the ratio
+            const uint64_t target = std::max(best.bonus + 1, a.solo_bonus + min_marginal);
+            uint64_t pair = 0;
+            double scan_fraction = 1.0;
+            ++profile.pairs_run;
+            if (!compute_pair_bonus(context, a, b, target, pair, scan_fraction)) {
+                ++profile.pairs_aborted;
+                profile.aborted_scan_fraction_sum += scan_fraction;
+                continue;
+            }
+            if (pair >= target) {
+                best = {pair, i, j};
+            }
+        }
+    }
+}
+
+void print_profile(const Profile& profile, const size_t num_bits, const size_t working_set_bytes) {
+    std::fprintf(stderr, "[optimal-miner] n=%zu bits, candidates=%zu\n", num_bits, profile.num_candidates);
+    std::fprintf(stderr, "  windows %9.1f ms\n  collect %9.1f ms\n  sort    %9.1f ms\n  pairs   %9.1f ms\n",
+                 profile.windows_ms, profile.collect_ms, profile.sort_ms, profile.pairs_ms);
+    std::fprintf(stderr, "  outer visited=%zu, inner visited=%zu (bound-pruned breaks=%zu)\n", profile.outer_visited,
+                 profile.inner_visited, profile.inner_pruned_by_bound);
+    std::fprintf(stderr, "  pair DPs started=%zu, aborted early=%zu", profile.pairs_run, profile.pairs_aborted);
+    if (profile.pairs_aborted > 0) {
+        std::fprintf(stderr, " (avg %.1f%% of stream scanned before abort)",
+                     100.0 * profile.aborted_scan_fraction_sum / static_cast<double>(profile.pairs_aborted));
+    }
+    std::fprintf(stderr, "\n  working set %.1f MB\n", static_cast<double>(working_set_bytes) / (1024.0 * 1024.0));
+}
+
+} // namespace
 
 MineResult OptimalMiner::Mine(const Bits& bits, const MinerParams& p) const {
     const auto start_time = std::chrono::steady_clock::now();
     MineResult results;
+    Profile profile;
 
-    struct BitStreamFragment {
-        size_t start_idx;
-        size_t end_idx;
-    };
-    // Start with the full bit stream; each round splits fragments around selected matches.
-    std::vector<BitStreamFragment> bit_stream_fragments;
-    if (!bits.empty()) {
-        bit_stream_fragments.push_back({0, bits.size()});
-    }
-    size_t peak_fragment_count = bit_stream_fragments.size();
-    const uint8_t max_pattern_length = clamp_pattern_length(p.maxLen);
-    const size_t max_csc_count = std::min(p.maxCscs, kHardMaxCscs);
+    const uint8_t max_length = clamp_pattern_length(p.maxLen);
+    const size_t max_num_cscs = std::min(p.maxCscs, kHardMaxCscs);
+    const size_t num_bits = bits.size();
+    size_t working_set_bytes = 0;
 
-    // Repeatedly compute bonuses, choose the best pattern, and split the fragments.
-    while (results.set.size() < max_csc_count && !bit_stream_fragments.empty()) {
-        // Reset the total bonus table for this round.
-        std::vector<uint64_t> total_bonus(static_cast<size_t>(max_pattern_length + 1) * 64, 0);
-        for (const BitStreamFragment& bit_stream_fragment : bit_stream_fragments) {
-            // Count non-overlapping matches within each fragment; matches cannot cross fragments.
-            std::vector<uint32_t> match_count(total_bonus.size(), 0);
-            for (uint8_t bit_pattern_length = kMinPatternLen; bit_pattern_length <= max_pattern_length;
-                 ++bit_pattern_length) {
-                if (bit_stream_fragment.end_idx - bit_stream_fragment.start_idx < bit_pattern_length) {
+    if (max_num_cscs > 0 && num_bits >= kMinPatternLen) {
+        if (max_length > kMaxSupportedLen) {
+            throw std::runtime_error("OptimalMiner: maxLen above 8 is not supported (yet?)");
+        }
+        Lap lap;
+        const std::vector<uint8_t> window = build_windows(bits, max_length);
+        profile.windows_ms = lap.ms();
+
+        Scan scan = collect_candidates(window, max_length, p.minBonusRatio);
+        profile.collect_ms = lap.ms();
+        std::vector<Candidate>& candidates = scan.candidates;
+        profile.num_candidates = candidates.size();
+
+        if (!candidates.empty()) {
+            std::sort(candidates.begin(), candidates.end(), candidate_comes_first);
+            profile.sort_ms = lap.ms();
+
+            BestChoice best = {candidates[0].solo_bonus, 0, SIZE_MAX};
+            if (max_num_cscs >= 2 && candidates.size() > 1) {
+                const PairContext context{window.data(), num_bits, max_length, &scan.snapshots, scan.num_snapshots};
+                search_pairs(candidates, context, p.minBonusRatio, best, profile);
+            }
+            profile.pairs_ms = lap.ms();
+
+            for (size_t idx : {best.first, best.second}) {
+                if (idx == SIZE_MAX) {
                     continue;
                 }
-
-                size_t next_free[64];
-                const unsigned pattern_count = 1U << bit_pattern_length;
-                for (unsigned bit_pattern_value = 0; bit_pattern_value < pattern_count; ++bit_pattern_value) {
-                    next_free[bit_pattern_value] = bit_stream_fragment.start_idx;
-                }
-
-                for (size_t bit_idx = bit_stream_fragment.start_idx;
-                     bit_idx + bit_pattern_length <= bit_stream_fragment.end_idx; ++bit_idx) {
-                    const unsigned bit_pattern_value = get_bit_pattern_value(bits, bit_idx, bit_pattern_length);
-                    if (bit_idx >= next_free[bit_pattern_value]) {
-                        ++match_count[(bit_pattern_length * 64) + bit_pattern_value];
-                        next_free[bit_pattern_value] = bit_idx + bit_pattern_length;
-                    }
-                }
-            }
-
-            for (uint8_t bit_pattern_length = kMinPatternLen; bit_pattern_length <= max_pattern_length;
-                 ++bit_pattern_length) {
-                for (unsigned bit_pattern_value = 0; bit_pattern_value < (1U << bit_pattern_length);
-                     ++bit_pattern_value) {
-                    const size_t pattern_idx = (bit_pattern_length * 64) + bit_pattern_value;
-                    total_bonus[pattern_idx] +=
-                        static_cast<uint64_t>(match_count[pattern_idx]) * (bit_pattern_length - 1);
-                }
+                results.set.push_back(
+                    {candidates[idx].pattern_length, static_cast<uint8_t>(candidates[idx].pattern_value)});
+                ++results.rounds;
             }
         }
-
-        // Find the best bonus pattern; iteration order breaks ties by length, then value.
-        uint64_t best_bonus = 0;
-        uint8_t best_pattern_length = 0;
-        unsigned best_pattern_value = 0;
-        for (uint8_t bit_pattern_length = kMinPatternLen; bit_pattern_length <= max_pattern_length;
-             ++bit_pattern_length) {
-            for (unsigned bit_pattern_value = 0; bit_pattern_value < (1U << bit_pattern_length); ++bit_pattern_value) {
-                const uint64_t pattern_bonus = total_bonus[(bit_pattern_length * 64) + bit_pattern_value];
-                if (pattern_bonus > best_bonus) {
-                    best_bonus = pattern_bonus;
-                    best_pattern_length = bit_pattern_length;
-                    best_pattern_value = bit_pattern_value;
-                }
-            }
-        }
-
-        // Compare bonus bits against the original stream length, as in mine_naive().
-        if (best_bonus == 0 || static_cast<double>(best_bonus) / bits.size() < p.minBonusRatio) {
-            break;
-        }
-        results.set.push_back({best_pattern_length, static_cast<uint8_t>(best_pattern_value)});
-        ++results.rounds;
-
-        // Split fragments around each match so later rounds cannot reuse matched bits.
-        std::vector<BitStreamFragment> next_bit_stream_fragments;
-        for (const BitStreamFragment& bit_stream_fragment : bit_stream_fragments) {
-            size_t fragment_start_idx = bit_stream_fragment.start_idx;
-            size_t bit_idx = bit_stream_fragment.start_idx;
-            while (bit_idx + best_pattern_length <= bit_stream_fragment.end_idx) {
-                if (get_bit_pattern_value(bits, bit_idx, best_pattern_length) == best_pattern_value) {
-                    if (bit_idx > fragment_start_idx) {
-                        next_bit_stream_fragments.push_back({fragment_start_idx, bit_idx});
-                    }
-                    bit_idx += best_pattern_length;
-                    fragment_start_idx = bit_idx;
-                } else {
-                    ++bit_idx;
-                }
-            }
-            if (fragment_start_idx < bit_stream_fragment.end_idx) {
-                next_bit_stream_fragments.push_back({fragment_start_idx, bit_stream_fragment.end_idx});
-            }
-        }
-        bit_stream_fragments.swap(next_bit_stream_fragments);
-        peak_fragment_count = std::max(peak_fragment_count, bit_stream_fragments.size());
+        working_set_bytes =
+            window.size() + (candidates.size() * sizeof(Candidate)) + (scan.snapshots.size() * sizeof(uint32_t));
     }
 
-    // Record the peak memory usage and total mining time.
-    results.workingSetBytes = (peak_fragment_count * sizeof(BitStreamFragment)) + (7 * 64 * sizeof(uint32_t));
+    results.workingSetBytes = working_set_bytes;
     results.miningSeconds = elapsed_seconds(start_time);
+    if (kProfile) {
+        print_profile(profile, num_bits, working_set_bytes);
+    }
     return results;
 }
 
