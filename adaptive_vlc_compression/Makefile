@@ -7,6 +7,11 @@ DISTANCE ?= 4
 RUNS ?= 5
 OUT ?= results/greedy_vs_proposed.csv
 REPORT ?= $(basename $(OUT)).txt
+OUTDIRS := results build data/synth
+
+# Make output directories with correct permissions
+$(OUTDIRS):
+	mkdir -p $@ && chmod 777 $@
 
 .PHONY: help image shell test synth ns3-build ns3-run compare ns3-compare clean
 
@@ -28,7 +33,7 @@ shell:
 test: ns3-build
 	$(DC) python3 scripts/test_vlc_backend.py
 
-synth:
+synth: | $(OUTDIRS)
 	$(DC) python3 scripts/gen_synthetic.py --out $(DATA) --windows 24
 
 ns3-build:
@@ -37,7 +42,7 @@ ns3-build:
 ns3-run: ns3-build
 	$(DC) bash -lc "cd /opt/ns3 && ./ns3 run 'lifod-compare --data=/workspace/$(DATA) $(ARGS)'"
 
-compare: ns3-build
+compare: ns3-build | $(OUTDIRS)
 	$(DC) python3 scripts/compare_methods.py --data "$(DATA)" --distance "$(DISTANCE)" --runs "$(RUNS)" --out "$(OUT)" --text-out "$(REPORT)"
 
 ns3-compare: compare
