@@ -34,9 +34,7 @@ enum class Method : uint8_t {
 };
 
 /// @brief Parse a stable method name into its method value.
-bool ParseMethod(const std::string& s, Method& out);
-/// @brief Return the stable string name for a method.
-std::string MethodName(Method m);
+bool ParseMethod(const std::string& method_string, Method& method);
 
 /// @brief Configuration for one simulated experiment.
 struct ExperimentConfig {

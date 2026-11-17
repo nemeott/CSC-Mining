@@ -60,18 +60,17 @@ struct MineResult {
 /// @brief Abstract interface for a compensation-symbol mining strategy.
 class CscMiner {
    public:
-    CscMiner() = default;
-    virtual ~CscMiner() = default;
-
-    CscMiner(const CscMiner&) = default;
+    CscMiner() = delete;
+    virtual ~CscMiner() = delete;
+    CscMiner(const CscMiner&) = delete;
     CscMiner(CscMiner&&) = delete;
-    CscMiner& operator=(const CscMiner&) = default;
+    CscMiner& operator=(const CscMiner&) = delete;
     CscMiner& operator=(CscMiner&&) = delete;
 
     /// @brief Mine a set of compensation symbols from a bit sequence.
-    [[nodiscard]] virtual MineResult Mine(const Bits& bits, const MinerParams& params) const = 0;
+    [[nodiscard]] static MineResult Mine(const Bits& bits, const MinerParams& params);
     /// @brief Return the miner's stable method name.
-    [[nodiscard]] virtual std::string Name() const = 0;
+    [[nodiscard]] static std::string Name();
 };
 
 } // namespace lifod

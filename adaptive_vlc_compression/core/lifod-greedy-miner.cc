@@ -11,7 +11,7 @@
 
 namespace lifod {
 
-MineResult GreedyMiner::Mine(const Bits& bits, const MinerParams& p) const {
+MineResult GreedyMiner::Mine(const Bits& bits, const MinerParams& p) {
     const auto start_time = std::chrono::steady_clock::now();
     MineResult results;
 
@@ -120,7 +120,5 @@ MineResult GreedyMiner::Mine(const Bits& bits, const MinerParams& p) const {
     results.miningSeconds = elapsed_seconds(start_time);
     return results;
 }
-
-std::string GreedyMiner::Name() const { return "greedy"; }
 
 } // namespace lifod

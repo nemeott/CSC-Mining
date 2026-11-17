@@ -21,9 +21,9 @@ namespace lifod {
 class GreedyMiner : public CscMiner {
    public:
     /// @brief Mine compensation symbols using the greedy baseline.
-    [[nodiscard]] MineResult Mine(const Bits& bits, const MinerParams& params) const override;
+    [[nodiscard]] static MineResult Mine(const Bits& bits, const MinerParams& params);
     /// @brief Return the stable name "greedy".
-    [[nodiscard]] std::string Name() const override;
+    [[nodiscard]] static std::string Name() { return "greedy"; }
 };
 
 } // namespace lifod

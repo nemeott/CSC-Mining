@@ -21,9 +21,9 @@ namespace lifod {
 class OptimalMiner : public CscMiner {
    public:
     /// @brief Mine compensation symbols using the optimal approach.
-    [[nodiscard]] MineResult Mine(const Bits& bits, const MinerParams& params) const override;
+    [[nodiscard]] static MineResult Mine(const Bits& bits, const MinerParams& params);
     /// @brief Return the stable name "optimal".
-    [[nodiscard]] std::string Name() const override;
+    [[nodiscard]] static std::string Name() { return "optimal"; }
 };
 
 } // namespace lifod

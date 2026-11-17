@@ -28,7 +28,9 @@ constexpr bool kProfile = true;
 constexpr uint8_t kMaxSupportedLen = 8; // Windows are one byte per position
 constexpr size_t kValueStride = 256;    // Table index = length * 256 + value
 constexpr size_t kTableSize = (kMaxSupportedLen + 1) * kValueStride;
-constexpr size_t kCheckpointBits = size_t{1} << 20; // spacing of greedy-count snapshots
+constexpr size_t kCheckpointBits = size_t{1} << 20; // Spacing of greedy-count snapshots
+constexpr size_t kHistorySize = 16;                 // Power of two, larger than the longest pattern (at most 8)
+constexpr size_t kHistoryMask = kHistorySize - 1;
 
 struct Lap {
     std::chrono::steady_clock::time_point time = std::chrono::steady_clock::now();
@@ -166,76 +168,87 @@ Scan collect_candidates(const std::vector<uint8_t>& window, const uint8_t max_le
 }
 
 struct PairContext {
-    const uint8_t* window;
-    size_t n;
-    uint8_t M;
+    const std::vector<uint8_t> window;
+    size_t num_bits;
+    uint8_t max_pattern_length;
     const std::vector<uint32_t>* snapshots;
     size_t num_snapshots;
 };
 
 /// Exact best bonus using both patterns with non-overlapping matches, computed from the windows.
-/// Returns false if the pair provably cannot reach the target.
-bool compute_pair_bonus(const PairContext& context, const Candidate& a, const Candidate& b, const uint64_t target,
-                        uint64_t& result, double& scan_fraction_at_abort) {
-    const uint8_t* window = context.window; // ! TODO: Don't use raw pointers
-    const size_t n = context.n;             // ! TODO: Better names
-    const size_t M = context.M;
-    const size_t a_length = a.pattern_length;
-    const size_t b_length = b.pattern_length;
-    const auto sa = static_cast<unsigned>(M - a_length);
-    const auto sb = static_cast<unsigned>(M - b_length);
-    const unsigned a_value = a.pattern_value;
-    const unsigned b_value = b.pattern_value;
-    const uint64_t wa = a_length - 1;
-    const uint64_t wb = b_length - 1;
-    const size_t idx_a = (a_length * kValueStride) + a.pattern_value;
-    const size_t idx_b = (b_length * kValueStride) + b.pattern_value;
+/// Returns false if the pair provably cannot reach `target`; `scan_fraction_at_abort` is then set.
+bool compute_pair_bonus(const PairContext& context, const Candidate& first, const Candidate& second,
+                        const uint64_t target, uint64_t& result, double& scan_fraction_at_abort) {
+    const std::vector<uint8_t>& window = context.window;
+    const size_t num_bits = context.num_bits;
+    const size_t max_length = context.max_pattern_length;
 
-    std::array<uint64_t, 16> ring{}; // Circular buffer of the last 16 DP results, indexed by e & 15.
+    // Per-pattern constants.
+    const size_t first_length = first.pattern_length;
+    const size_t second_length = second.pattern_length;
+    const auto first_shift = static_cast<unsigned>(max_length - first_length);
+    const auto second_shift = static_cast<unsigned>(max_length - second_length);
+    const unsigned first_value = first.pattern_value;
+    const unsigned second_value = second.pattern_value;
+    const uint64_t first_bonus = first_length - 1; // Bits saved per match
+    const uint64_t second_bonus = second_length - 1;
+    const size_t first_table_index = (first_length * kValueStride) + first_value;
+    const size_t second_table_index = (second_length * kValueStride) + second_value;
+
+    // best_ending_by[p & mask] = best bonus using only matches that end at or before bit p.
+    // A match ending at `end` starts less than kHistorySize bits back, so only recent entries are read.
+    std::array<uint64_t, kHistorySize> best_ending_by{};
     uint64_t best = 0;
+    size_t end = 1; // The DP decides the best bonus for matches ending at or before this bit.
 
-    // Head: positions where a match may not fit yet.
-    size_t i = 1;
-    for (; i < M && i <= n; ++i) {
+    // Head: a match may not fit yet, so check that it starts at or after bit 0.
+    for (; end < max_length && end <= num_bits; ++end) {
         uint64_t candidate = best;
-        if (i >= a_length && (window[i - a_length] >> sa) == a_value) {
-            candidate = std::max(candidate, ring[(i - a_length) & 15] + wa);
+        if (end >= first_length && (window[end - first_length] >> first_shift) == first_value) {
+            candidate = std::max(candidate, best_ending_by[(end - first_length) & kHistoryMask] + first_bonus);
         }
-        if (i >= b_length && (window[i - b_length] >> sb) == b_value) {
-            candidate = std::max(candidate, ring[(i - b_length) & 15] + wb);
+        if (end >= second_length && (window[end - second_length] >> second_shift) == second_value) {
+            candidate = std::max(candidate, best_ending_by[(end - second_length) & kHistoryMask] + second_bonus);
         }
         best = candidate;
-        ring[i & 15] = best;
+        best_ending_by[end & kHistoryMask] = best;
     }
 
-    // Tail: positions where both matches fit, with greedy-count snapshots for early abort.
-    size_t k = 0;
-    size_t next_check = 2 * M;
-    while (i <= n) {
-        const size_t segment_end = std::min(next_check, n);
-        for (; i <= segment_end; ++i) {
+    // Tail: every match fits. Every kCheckpointBits positions, compare an upper bound on the final
+    // bonus with the target and give up if it can't be reached.
+    //
+    // Snapshot k holds the greedy match counts before position k * kCheckpointBits. Those matches all
+    // end before checkpoint k, so each pattern can earn at most (total - snapshot) * bonus after it.
+    size_t checkpoint_index = 0;
+    size_t next_checkpoint = 2 * max_length;
+    while (end <= num_bits) {
+        const size_t segment_end = std::min(next_checkpoint, num_bits);
+        for (; end <= segment_end; ++end) {
             uint64_t candidate = best;
-            if ((window[i - a_length] >> sa) == a_value) {
-                candidate = std::max(candidate, ring[(i - a_length) & 15] + wa);
+            if ((window[end - first_length] >> first_shift) == first_value) {
+                candidate = std::max(candidate, best_ending_by[(end - first_length) & kHistoryMask] + first_bonus);
             }
-            if ((window[i - b_length] >> sb) == b_value) {
-                candidate = std::max(candidate, ring[(i - b_length) & 15] + wb);
+            if ((window[end - second_length] >> second_shift) == second_value) {
+                candidate = std::max(candidate, best_ending_by[(end - second_length) & kHistoryMask] + second_bonus);
             }
             best = candidate;
-            ring[i & 15] = best;
+            best_ending_by[end & kHistoryMask] = best;
         }
-        if (segment_end == next_check && k < context.num_snapshots) {
-            const uint32_t* snapshots = context.snapshots->data() + (k * kTableSize);
-            const uint64_t bound = best + (uint64_t{a.num_greedy_matches - snapshots[idx_a]} * wa) +
-                                   (uint64_t{b.num_greedy_matches - snapshots[idx_b]} * wb);
-            if (bound < target) {
-                scan_fraction_at_abort = static_cast<double>(segment_end) / static_cast<double>(n);
+
+        if (segment_end == next_checkpoint && checkpoint_index < context.num_snapshots) {
+            const uint32_t* snapshot = context.snapshots->data() + (checkpoint_index * kTableSize);
+            const uint64_t upper_bound =
+                best + (uint64_t{first.num_greedy_matches - snapshot[first_table_index]} * first_bonus) +
+                (uint64_t{second.num_greedy_matches - snapshot[second_table_index]} * second_bonus);
+            if (upper_bound < target) {
+                scan_fraction_at_abort = static_cast<double>(segment_end) / static_cast<double>(num_bits);
                 return false;
             }
         }
-        ++k;
-        next_check += kCheckpointBits;
+        ++checkpoint_index;
+        next_checkpoint += kCheckpointBits;
     }
+
     result = best;
     return true;
 }
@@ -250,7 +263,7 @@ struct BestChoice {
 /// The first CSC clears the ratio, the second by its marginal gain over it.
 void search_pairs(const std::vector<Candidate>& candidates, const PairContext& context, const double min_ratio,
                   BestChoice& best, Profile& profile) {
-    const uint64_t min_marginal = min_bonus_for_ratio(context.n, min_ratio);
+    const uint64_t min_marginal = min_bonus_for_ratio(context.num_bits, min_ratio);
     for (size_t i = 0; i + 1 < candidates.size(); ++i) {
         const Candidate& a = candidates[i];
         if (2 * a.solo_bonus <= best.bonus) {
@@ -297,13 +310,13 @@ void print_profile(const Profile& profile, const size_t num_bits, const size_t w
 
 } // namespace
 
-MineResult OptimalMiner::Mine(const Bits& bits, const MinerParams& p) const {
+MineResult OptimalMiner::Mine(const Bits& bits, const MinerParams& params) {
     const auto start_time = std::chrono::steady_clock::now();
     MineResult results;
     Profile profile;
 
-    const uint8_t max_length = clamp_pattern_length(p.maxLen);
-    const size_t max_num_cscs = std::min(p.maxCscs, kHardMaxCscs);
+    const uint8_t max_length = clamp_pattern_length(params.maxLen);
+    const size_t max_num_cscs = std::min(params.maxCscs, kHardMaxCscs);
     const size_t num_bits = bits.size();
     size_t working_set_bytes = 0;
 
@@ -315,7 +328,7 @@ MineResult OptimalMiner::Mine(const Bits& bits, const MinerParams& p) const {
         const std::vector<uint8_t> window = build_windows(bits, max_length);
         profile.windows_ms = lap.ms();
 
-        Scan scan = collect_candidates(window, max_length, p.minBonusRatio);
+        Scan scan = collect_candidates(window, max_length, params.minBonusRatio);
         profile.collect_ms = lap.ms();
         std::vector<Candidate>& candidates = scan.candidates;
         profile.num_candidates = candidates.size();
@@ -326,8 +339,8 @@ MineResult OptimalMiner::Mine(const Bits& bits, const MinerParams& p) const {
 
             BestChoice best = {candidates[0].solo_bonus, 0, SIZE_MAX};
             if (max_num_cscs >= 2 && candidates.size() > 1) {
-                const PairContext context{window.data(), num_bits, max_length, &scan.snapshots, scan.num_snapshots};
-                search_pairs(candidates, context, p.minBonusRatio, best, profile);
+                const PairContext context{window, num_bits, max_length, &scan.snapshots, scan.num_snapshots};
+                search_pairs(candidates, context, params.minBonusRatio, best, profile);
             }
             profile.pairs_ms = lap.ms();
 
@@ -351,7 +364,5 @@ MineResult OptimalMiner::Mine(const Bits& bits, const MinerParams& p) const {
     }
     return results;
 }
-
-std::string OptimalMiner::Name() const { return "optimal"; }
 
 } // namespace lifod

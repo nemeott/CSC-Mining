@@ -18,86 +18,74 @@
 
 namespace lifod {
 
-bool ParseMethod(const std::string& s, Method& out) {
-    if (s == "ook") {
-        out = Method::kOok;
-    } else if (s == "greedy") {
-        out = Method::kGreedy;
-    } else if (s == "optimal") {
-        out = Method::kOptimal;
-    } else if (s == "proposed") {
-        out = Method::kProposed;
+bool ParseMethod(const std::string& method_string, Method& method) {
+    if (method_string == "ook") {
+        method = Method::kOok;
+    } else if (method_string == "greedy") {
+        method = Method::kGreedy;
+    } else if (method_string == "optimal") {
+        method = Method::kOptimal;
+    } else if (method_string == "proposed") {
+        method = Method::kProposed;
     } else {
         return false;
     }
     return true;
 }
 
-std::string MethodName(Method m) {
-    switch (m) {
-        case Method::kOok:
-            return "ook";
-        case Method::kGreedy:
-            return "greedy";
-        case Method::kOptimal:
-            return "optimal";
-        case Method::kProposed:
-            return "proposed";
-    }
-    return "?";
-}
-
-double DataSymbolFraction(double dimming) {
+double DataSymbolFraction(double dimming_level) {
     // Calculate the fraction of data symbols based on the dimming level.
-    return std::max(0.05, 1.0 - std::fabs((2.0 * dimming) - 1.0));
+    return std::max(0.05, 1.0 - std::fabs((2.0 * dimming_level) - 1.0));
 }
 
-WindowResult ProcessWindow(const ExperimentConfig& cfg, const Bits& train, const Bits& data,
+WindowResult ProcessWindow(const ExperimentConfig& config, const Bits& train, const Bits& data,
                            const std::function<double()>& uniform) {
     // Throw error if required channel parameters are missing.
-    if (!cfg.channelBer || !cfg.channelSnrDb) {
+    if (!config.channelBer || !config.channelSnrDb) {
         throw std::invalid_argument("ProcessWindow requires SNR and BER from the ns-3 VLC model");
     }
 
     // Literals defined
-    WindowResult r;
-    r.origBits = data.size();
-    r.pLit = *cfg.channelBer;
-    r.snrDb = *cfg.channelSnrDb;
+    WindowResult window_result;
+    window_result.origBits = data.size();
+    window_result.pLit = *config.channelBer;
+    window_result.snrDb = *config.channelSnrDb;
     // CSC symbol errors are capped at one half; literal errors use the channel BER directly.
-    const double pCsc = std::min(0.5, cfg.csErrMult * r.pLit);
+    const double pCsc = std::min(0.5, config.csErrMult * window_result.pLit);
     std::vector<Csc> set;
     HuffmanCodebook huffman;
     bool useHuffman = false;
-    MinerParams mp = cfg.miner;
+    MinerParams params = config.miner;
 
     // Select the appropriate method for processing the window.
-    switch (cfg.method) {
+    switch (config.method) {
         case Method::kOok:
             break;
         case Method::kGreedy: {
-            MineResult m = GreedyMiner().Mine(train, mp);
-            set = m.set;
-            r.miningSeconds = m.miningSeconds;
-            r.workingSetBytes = m.workingSetBytes;
+            MineResult result = GreedyMiner::Mine(train, params);
+            set = result.set;
+            window_result.miningSeconds = result.miningSeconds;
+            window_result.workingSetBytes = result.workingSetBytes;
             break;
         }
         case Method::kOptimal: {
-            MineResult m = OptimalMiner().Mine(train, mp);
-            set = m.set;
-            r.miningSeconds = m.miningSeconds;
-            r.workingSetBytes = m.workingSetBytes;
+            MineResult result = OptimalMiner::Mine(train, params);
+            set = result.set;
+            window_result.miningSeconds = result.miningSeconds;
+            window_result.workingSetBytes = result.workingSetBytes;
             break;
         }
         case Method::kProposed: {
-            const uint8_t width = AdaptiveSymbolWidth(r.snrDb, cfg.thresholds, cfg.device, cfg.maxSymbolWidth);
+            const uint8_t width =
+                AdaptiveSymbolWidth(window_result.snrDb, config.thresholds, config.device, config.maxSymbolWidth);
             const auto start = std::chrono::steady_clock::now();
             huffman = BuildHuffmanCodebook(train, width);
-            r.miningSeconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-            r.workingSetBytes =
+            window_result.miningSeconds =
+                std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+            window_result.workingSetBytes =
                 huffman.codeLengths.size() * (sizeof(uint8_t) + sizeof(uint64_t) + 4 * sizeof(uint64_t));
-            r.maxLenUsed = width;
-            r.codebookEntries = huffman.codeLengths.size();
+            window_result.maxLenUsed = width;
+            window_result.codebookEntries = huffman.codeLengths.size();
             useHuffman = true;
             break;
         }
@@ -105,12 +93,12 @@ WindowResult ProcessWindow(const ExperimentConfig& cfg, const Bits& train, const
 
     // Update the result with the maximum length used and the number of codebook entries.
     if (!useHuffman) {
-        r.maxLenUsed = (cfg.method == Method::kOok) ? 1 : mp.maxLen;
-        r.codebookEntries = set.size();
+        window_result.maxLenUsed = (config.method == Method::kOok) ? 1 : params.maxLen;
+        window_result.codebookEntries = set.size();
     }
 
     // Each frame is independently encoded, corrupted, and decoded; zero means one whole window.
-    const size_t frame = cfg.frameBits ? cfg.frameBits : std::max<size_t>(data.size(), 1);
+    const size_t frame = config.frameBits ? config.frameBits : std::max<size_t>(data.size(), 1);
     size_t wire = 0;
     size_t errors = 0;
     for (size_t off = 0; off < data.size(); off += frame) {
@@ -119,18 +107,18 @@ WindowResult ProcessWindow(const ExperimentConfig& cfg, const Bits& train, const
         if (useHuffman) {
             const Bits encoded = HuffmanEncode(f, huffman);
             wire += encoded.size();
-            const Bits received = CorruptBits(encoded, r.pLit, uniform);
+            const Bits received = CorruptBits(encoded, window_result.pLit, uniform);
             errors += PositionalBitErrors(f, HuffmanDecode(received, huffman, f.size()));
         } else {
             const std::vector<Token> tokens = Encode(f, set);
             wire += tokens.size();
-            const std::vector<Token> rx = CorruptTokens(tokens, set.size(), r.pLit, pCsc, uniform);
+            const std::vector<Token> rx = CorruptTokens(tokens, set.size(), window_result.pLit, pCsc, uniform);
             errors += PositionalBitErrors(f, Decode(rx, set));
         }
     }
-    r.wireSymbols = wire + (useHuffman ? HuffmanPreambleBits(huffman) : PreambleBits(set));
-    r.bitErrors = errors;
-    return r;
+    window_result.wireSymbols = wire + (useHuffman ? HuffmanPreambleBits(huffman) : PreambleBits(set));
+    window_result.bitErrors = errors;
+    return window_result;
 }
 
 } // namespace lifod
