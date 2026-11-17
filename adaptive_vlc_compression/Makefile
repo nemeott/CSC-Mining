@@ -7,13 +7,18 @@ DISTANCE ?= 4
 RUNS ?= 5
 OUT ?= results/greedy_vs_proposed.csv
 REPORT ?= $(basename $(OUT)).txt
+MODULATION_DATA ?= data/SIGCOMM1_windows
+DISTANCES ?= 2 4 6
+DIMMINGS ?= 0.25 0.5 0.75
+MODULATION_OUT ?= results/modulation_comparison.csv
+MODULATION_REPORT ?= $(basename $(MODULATION_OUT)).txt
 OUTDIRS := results build data/synth
 
 # Make output directories with correct permissions
 $(OUTDIRS):
 	mkdir -p $@ && chmod 777 $@
 
-.PHONY: help image shell test synth ns3-build ns3-run compare ns3-compare clean
+.PHONY: help image shell test synth ns3-build ns3-run compare compare-modulations ns3-compare clean
 
 help:
 	@echo "make image       build the Docker image (downloads + builds ns-3 core, slow once)"
@@ -23,6 +28,7 @@ help:
 	@echo "make ns3-build   install the lifod module into ns-3 and build it"
 	@echo "make ns3-run     run the ns-3 example (ARGS='--method=proposed --distance=4')"
 	@echo "make ns3-compare compare greedy vs proposed over RUNS seeds (requires >=2 windows)"
+	@echo "make compare-modulations compare all methods across DIMMINGS and DISTANCES on SIGCOMM1_windows"
 
 image:
 	docker compose build
@@ -44,6 +50,9 @@ ns3-run: ns3-build
 
 compare: ns3-build | $(OUTDIRS)
 	$(DC) python3 scripts/compare_methods.py --data "$(DATA)" --distance "$(DISTANCE)" --runs "$(RUNS)" --out "$(OUT)" --text-out "$(REPORT)"
+
+compare-modulations: ns3-build | $(OUTDIRS)
+	$(DC) python3 scripts/compare_modulations.py
 
 ns3-compare: compare
 

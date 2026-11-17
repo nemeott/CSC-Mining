@@ -25,9 +25,10 @@ def build_ns3():
         )
 
 
-def run_one(method, seed, data_dir, distance):
+def run_one(method, seed, data_dir, distance, dimming=0.5):
     args = (
         f"lifod-compare --data={data_dir} --method={method} --distance={distance} "
+        f"--dimming={dimming} "
         f"--seed={seed} --run=1 --trainOnPrev=true --format=csv --header=true"
     )
     command = [f"{NS3}/ns3", "run", args]

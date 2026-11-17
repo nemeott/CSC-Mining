@@ -11,6 +11,7 @@ make test
 make synth
 make ns3-run ARGS="--method=proposed --distance=4"
 make ns3-compare DATA=data/my_trace DISTANCE=4 RUNS=5
+make compare-modulations *work in progress stil*
 ```
 
 `make test` builds the ns-3 modules and runs a two-distance VLC backend smoke test.
@@ -74,3 +75,11 @@ add `--format=csv` and `--header=true` for machine-readable output.
 with paired seeds and previous-window training. It writes per-run and summary rows to
 `results/greedy_vs_proposed.csv` and a report to `results/greedy_vs_proposed.txt`. The input
 directory must contain at least two `.bits` or `.txt` windows.
+
+`make compare-modulations` compares all implemented methods (`ook`, `greedy`, and `proposed`)
+on `data/SIGCOMM1_windows` by default, using distances `2 4 6` metres and dimming levels
+`0.25 0.5 0.75`. Override these with `MODULATION_DATA`, `DISTANCES`, and `DIMMINGS`, and use
+`RUNS` to set the number of paired seeds. It writes per-run and per-configuration summary rows
+to `results/modulation_comparison.csv` and the matching readable report to
+`results/modulation_comparison.txt`. The trace directory must contain at least two `.bits` or
+`.txt` windows.
