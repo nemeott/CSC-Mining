@@ -182,12 +182,30 @@ def write_text_report(path, data_dir, windows, distances, dimmings, runs, header
         metric_values = {label: mean for label, mean, _, _ in metrics}
         throughput = metric_values["Throughput"]
         goodput = metric_values["Goodput"]
-        goodput_pct = 100.0 * goodput / throughput if throughput > 0 else None
-        ranking.append((goodput_pct, method, distance, dimming, goodput, throughput))
-    ranking.sort(key=lambda result: result[0] if result[0] is not None else -math.inf, reverse=True)
-    lines.extend(["", "GOODPUT AS PERCENT OF THROUGHPUT", "-" * 48])
+        mining_time = metric_values["Mining time"]
+        mining_speed = 1000.0 / mining_time if mining_time > 0 else math.inf
+        ranking.append(
+            (
+                method,
+                distance,
+                dimming,
+                throughput,
+                goodput,
+                mining_time,
+                mining_speed,
+            )
+        )
+    ranking.sort(
+        key=lambda result: (
+            -result[3],
+            -result[4],
+            -result[6],
+        )
+    )
+    lines.extend(["", "FINAL CONFIGURATION RANKING", "-" * 48])
     lines.append(
-        "Configurations ranked highest to lowest by mean goodput / mean throughput."
+        "Ranked 1st to last by mean throughput (highest), then mean goodput "
+        "(highest), then mining speed (highest; 1000 / mining ms per window)."
     )
     ranking_rows = [
         [
@@ -195,11 +213,12 @@ def write_text_report(path, data_dir, windows, distances, dimmings, runs, header
             method,
             f"{distance:g}",
             f"{dimming:g}",
-            "n/a" if percentage is None else f"{percentage:.3f}%",
-            f"{goodput:.3f}",
             f"{throughput:.3f}",
+            f"{goodput:.3f}",
+            f"{mining_time:.3f}",
+            "inf" if math.isinf(mining_speed) else f"{mining_speed:.3f}",
         ]
-        for index, (percentage, method, distance, dimming, goodput, throughput)
+        for index, (method, distance, dimming, throughput, goodput, mining_time, mining_speed)
         in enumerate(ranking, start=1)
     ]
     lines.append(
@@ -209,9 +228,10 @@ def write_text_report(path, data_dir, windows, distances, dimmings, runs, header
                 "Method",
                 "Distance (m)",
                 "Dimming",
-                "Goodput / throughput",
-                "Mean goodput (kb/s)",
                 "Mean throughput (kb/s)",
+                "Mean goodput (kb/s)",
+                "Mean mining time (ms/window)",
+                "Mining speed (windows/s)",
             ],
             ranking_rows,
         )

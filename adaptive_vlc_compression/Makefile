@@ -33,6 +33,9 @@ help:
 image:
 	docker compose build
 
+start:
+	docker desktop start
+
 shell:
 	docker compose run --rm lifod bash
 

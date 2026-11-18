@@ -7,6 +7,7 @@ through ns-3 and use the pinned Aldalbahias/VLC module for channel calculations.
 
 ```bash
 make image
+make start
 make test
 make synth
 make ns3-run ARGS="--method=proposed --distance=4"
@@ -17,6 +18,7 @@ make compare-modulations *work in progress stil*
 `make test` builds the ns-3 modules and runs a two-distance VLC backend smoke test.
 `make synth` creates synthetic bit-window inputs for smoke testing; use real traces for
 meaningful results.
+`make start` starts docker desktop to start project building.
 
 ## Layout
 
@@ -77,9 +79,9 @@ with paired seeds and previous-window training. It writes per-run and summary ro
 directory must contain at least two `.bits` or `.txt` windows.
 
 `make compare-modulations` compares all implemented methods (`ook`, `greedy`, and `proposed`)
-on `data/SIGCOMM1_windows` by default, using distances `2 4 6` metres and dimming levels
-`0.25 0.5 0.75`. Override these with `MODULATION_DATA`, `DISTANCES`, and `DIMMINGS`, and use
+on `data/SIGCOMM1_windows` by default, using distances `1-10 and 15` metres and dimming levels
+`0.01, 0.25 0.5 0.75, 1`. Override these with `MODULATION_DATA`, `DISTANCES`, and `DIMMINGS`, and use `WORK IN PROGRESS`
 `RUNS` to set the number of paired seeds. It writes per-run and per-configuration summary rows
-to `results/modulation_comparison.csv` and the matching readable report to
-`results/modulation_comparison.txt`. The trace directory must contain at least two `.bits` or
+to `compare_results/modulation_comparison.csv` and the matching readable report to
+`compare_results/modulation_comparison.txt`. The trace directory must contain at least two `.bits` or
 `.txt` windows.
