@@ -69,8 +69,13 @@ WindowResult ProcessWindow(const ExperimentConfig& config, const Bits& train, co
             break;
         }
         case Method::kOptimal: {
+            params.adaptiveLength = true;
+            params.snrDb = window_result.snrDb;
+            params.thresholds = config.thresholds;
+            params.device = config.device;
             MineResult result = OptimalMiner::Mine(train, params);
             set = result.set;
+            window_result.maxLenUsed = result.maxLenUsed;
             window_result.miningSeconds = result.miningSeconds;
             window_result.workingSetBytes = result.workingSetBytes;
             break;

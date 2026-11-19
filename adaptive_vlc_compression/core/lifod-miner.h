@@ -12,6 +12,7 @@
 #include <string>
 
 #include "lifod-types.h"
+#include "lifod-length.h"
 
 /**
  * @namespace lifod
@@ -43,12 +44,22 @@ struct MinerParams {
     double minBonusRatio = 0.10;
     /// @brief Maximum number of codes in the CSC set (all patterns by default).
     size_t maxCscs = kHardMaxCscs;
+    /// @brief Use channel quality and device limits to select the maximum pattern length.
+    bool adaptiveLength = false;
+    /// @brief Channel SNR used when adaptiveLength is enabled.
+    double snrDb = 0;
+    /// @brief Channel-quality thresholds used when adaptiveLength is enabled.
+    LengthThresholds thresholds;
+    /// @brief Device limits used when adaptiveLength is enabled.
+    DeviceBudget device;
 };
 
 /// @brief Mined compensation symbols and resource-use measurements.
 struct MineResult {
     /// @brief Mined compensation symbol set.
     std::vector<Csc> set;
+    /// @brief Maximum pattern length used by the miner.
+    uint8_t maxLenUsed = 0;
     /// @brief Measured wall-clock mining duration in seconds.
     double miningSeconds = 0;
     /// @brief Estimated memory used by the miner's own data structures.

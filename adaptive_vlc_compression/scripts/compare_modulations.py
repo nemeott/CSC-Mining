@@ -267,7 +267,7 @@ def main():
         default="data/SIGGCOM17_windows",
         help="Directory containing trace windows",
     )
-    parser.add_argument("--distances", nargs="+", type=float, default=[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 10.0, 15.0])
+    parser.add_argument("--distances", nargs="+", type=float, default=[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 15.0])
     parser.add_argument("--dimmings", nargs="+", type=float, default=[0.01, 0.25, 0.5, 0.75, 1.0])
     parser.add_argument("--runs", type=int, default=5, help="Paired RNG seeds per configuration")
     parser.add_argument("--out", default="compare_results/modulation_comparison.csv", help="Output CSV path")
