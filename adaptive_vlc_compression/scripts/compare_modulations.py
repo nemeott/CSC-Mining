@@ -184,6 +184,7 @@ def write_text_report(path, data_dir, windows, distances, dimmings, runs, header
         goodput = metric_values["Goodput"]
         mining_time = metric_values["Mining time"]
         mining_speed = 1000.0 / mining_time if mining_time > 0 else math.inf
+        goodput_percentage = 100.0 * goodput / throughput if throughput > 0 else None
         ranking.append(
             (
                 method,
@@ -193,6 +194,7 @@ def write_text_report(path, data_dir, windows, distances, dimmings, runs, header
                 goodput,
                 mining_time,
                 mining_speed,
+                goodput_percentage,
             )
         )
     ranking.sort(
@@ -215,10 +217,20 @@ def write_text_report(path, data_dir, windows, distances, dimmings, runs, header
             f"{dimming:g}",
             f"{throughput:.3f}",
             f"{goodput:.3f}",
+            "n/a" if goodput_percentage is None else f"{goodput_percentage:.3f}%",
             f"{mining_time:.3f}",
             "inf" if math.isinf(mining_speed) else f"{mining_speed:.3f}",
         ]
-        for index, (method, distance, dimming, throughput, goodput, mining_time, mining_speed)
+        for index, (
+            method,
+            distance,
+            dimming,
+            throughput,
+            goodput,
+            mining_time,
+            mining_speed,
+            goodput_percentage,
+        )
         in enumerate(ranking, start=1)
     ]
     lines.append(
@@ -230,6 +242,7 @@ def write_text_report(path, data_dir, windows, distances, dimmings, runs, header
                 "Dimming",
                 "Mean throughput (kb/s)",
                 "Mean goodput (kb/s)",
+                "Goodput / throughput (%)",
                 "Mean mining time (ms/window)",
                 "Mining speed (windows/s)",
             ],
