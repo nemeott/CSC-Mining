@@ -1,13 +1,4 @@
-#!/usr/bin/env python3
-"""Convert a classic .pcap (optionally .gz) into fixed-size bit windows (*.bits, MSB first).
 
-    scripts/pcap_to_windows.py trace.pcap.gz --out data/caida19 --window-bytes 4096 --mode payload
-
---mode payload : transport payload only
---mode ip      : full IP packet (headers + payload)
-Match whatever LiFOD's evaluation used; this choice changes the achievable gain a lot.
-pcapng input: convert first with `editcap -F pcap in.pcapng out.pcap`.
-"""
 import argparse
 import gzip
 import os

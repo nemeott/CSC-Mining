@@ -1,5 +1,4 @@
-#!/usr/bin/env python3
-"""Smoke-test the ns-3 link with SNR calculated by Aldalbahias/VLC."""
+
 import argparse
 import csv
 import math

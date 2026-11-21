@@ -98,7 +98,9 @@ WindowResult ProcessWindow(const ExperimentConfig& config, const Bits& train, co
 
     // Update the result with the maximum length used and the number of codebook entries.
     if (!useHuffman) {
-        window_result.maxLenUsed = (config.method == Method::kOok) ? 1 : params.maxLen;
+        if (config.method != Method::kOptimal) {
+            window_result.maxLenUsed = (config.method == Method::kOok) ? 1 : params.maxLen;
+        }
         window_result.codebookEntries = set.size();
     }
 

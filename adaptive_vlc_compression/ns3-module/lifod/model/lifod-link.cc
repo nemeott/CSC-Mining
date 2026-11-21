@@ -91,7 +91,7 @@ TypeId LifodLink::GetTypeId() {
             .AddConstructor<LifodLink>()
             // clang-format off
             .AddAttribute("Method",
-                          "ook | greedy | proposed",
+                          "ook | greedy | optimal | proposed",
                           StringValue("proposed"),
                           MakeStringAccessor(&LifodLink::m_method),
                           MakeStringChecker())
@@ -184,7 +184,7 @@ void LifodLink::Start() {
     // Translate ns-3 attributes to the shared experiment configuration before scheduling events.
     lifod::Method method;
     NS_ABORT_MSG_UNLESS(lifod::ParseMethod(m_method, method),
-                        "Unknown Method '" << m_method << "' (ook|greedy|proposed)");
+                        "Unknown Method '" << m_method << "' (ook|greedy|optimal|proposed)");
     NS_ABORT_MSG_IF(m_windows.empty(), "LifodLink::SetWindows() was not called or is empty");
 
     m_cfg = lifod::ExperimentConfig();

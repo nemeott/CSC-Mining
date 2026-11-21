@@ -18,12 +18,13 @@ OUTDIRS := results build data/synth
 $(OUTDIRS):
 	mkdir -p $@ && chmod 777 $@
 
-.PHONY: help image shell test synth ns3-build ns3-run compare compare-modulations ns3-compare clean
+.PHONY: help image shell test test-optimal-adaptive synth ns3-build ns3-run compare compare-modulations ns3-compare clean
 
 help:
 	@echo "make image       build the Docker image (downloads + builds ns-3 core, slow once)"
 	@echo "make shell       interactive shell in the container"
 	@echo "make test        build and test the ns-3 integration using Aldalbahias/VLC calculations"
+	@echo "make test-optimal-adaptive test optimal CSC width selection across channel conditions"
 	@echo "make synth       generate synthetic *.bits windows into data/synth"
 	@echo "make ns3-build   install the lifod module into ns-3 and build it"
 	@echo "make ns3-run     run the ns-3 example (ARGS='--method=proposed --distance=4')"
@@ -41,6 +42,9 @@ shell:
 
 test: ns3-build
 	$(DC) python3 scripts/test_vlc_backend.py
+
+test-optimal-adaptive: ns3-build
+	$(DC) python3 scripts/test_optimal_adaptive.py $(OPTIMAL_ADAPTIVE_ARGS)
 
 synth: | $(OUTDIRS)
 	$(DC) python3 scripts/gen_synthetic.py --out $(DATA) --windows 24

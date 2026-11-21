@@ -1,7 +1,3 @@
-#!/usr/bin/env python3
-"""Generate synthetic packet-like traffic windows (*.bits) so the pipeline runs without the
-SIGCOMM17 / CAIDA19 traces. Structured enough that mining finds savings; NOT a substitute
-for the real traces in any reported result."""
 import argparse
 import os
 import random

@@ -16,6 +16,15 @@ make compare-modulations *work in progress stil*
 ```
 
 `make test` builds the ns-3 modules and runs a two-distance VLC backend smoke test.
+`make test-optimal-adaptive` sweeps optimal CSC mining across distances, dimming levels, and
+SNR threshold pairs, checks that the reported selected pattern width matches the thresholds,
+and writes a per-run CSV plus a text report ranking the best threshold for each distance/dimming
+by goodput divided by throughput. The report includes measured SNR, thresholds, CSC length,
+throughput, goodput percentage, and mining speed. Regenerate the text report from an existing CSV
+without running ns-3 using
+`python scripts/test_optimal_adaptive.py --report-only --out compare_results/optimal_adaptive_length_test.csv`.
+Override the test matrix with `OPTIMAL_ADAPTIVE_ARGS`, for example:
+`make test-optimal-adaptive OPTIMAL_ADAPTIVE_ARGS="--distances 2 4 --dimmings 0.25 0.75 --thresholds 12:8 25:15 40:30"`.
 `make synth` creates synthetic bit-window inputs for smoke testing; use real traces for
 meaningful results.
 `make start` starts docker desktop to start project building.

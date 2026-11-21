@@ -75,7 +75,7 @@ int main(int argc, char* argv[]) {
 
     CommandLine cmd(__FILE__);
     cmd.AddValue("data", "Directory with .bits or binary/hex-text .txt windows", dataDir);
-    cmd.AddValue("method", "ook | greedy | proposed", method);
+    cmd.AddValue("method", "ook | greedy | optimal | proposed", method);
     cmd.AddValue("distance", "Distance (m)", distance);
     cmd.AddValue("dimming", "Dimming level (0,1]", dimming);
     cmd.AddValue("symbolRate", "Raw OOK symbol rate (symbols/s)", symbolRate);

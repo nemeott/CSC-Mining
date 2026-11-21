@@ -1,6 +1,4 @@
-#!/usr/bin/env bash
-# Copy the lifod ns-3 module (and the shared core sources) into the ns-3 tree.
-# Re-run after every edit to core/ or ns3-module/.
+
 set -euo pipefail
 
 NS3_DIR="${NS3_DIR:-/opt/ns3}"

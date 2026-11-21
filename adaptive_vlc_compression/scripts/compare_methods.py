@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-"""Run paired ns-3 comparisons of greedy CSC and proposed Huffman coding."""
 import argparse
 import csv
 import os
