@@ -18,9 +18,9 @@ namespace lifod {
 /// @brief Channel-quality thresholds for choosing an input-symbol width.
 struct LengthThresholds {
     /// @brief SNR threshold for selecting six-bit symbols.
-    double snrHighDb = 25.0;
+    double snrHighDb = 18.0;
     /// @brief SNR threshold for selecting four-bit symbols.
-    double snrMidDb = 15.0;
+    double snrMidDb = 12.0;
 };
 
 /// @brief Device mining limits used to cap input-symbol width.
