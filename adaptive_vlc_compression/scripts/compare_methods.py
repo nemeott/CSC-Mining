@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 
-METHODS = ("greedy", "proposed", "vppm")
+METHODS = ("greedy", "optimal")
 NS3 = os.environ.get("NS3_DIR", "/opt/ns3")
 
 
@@ -76,7 +76,7 @@ def write_text_report(path, data_dir, windows, distance, runs, header, rows, sum
         return float(row[header.index(column) + 1])
 
     lines = [
-        "GREEDY CSC vs PROPOSED HUFFMAN — ns-3 comparison",
+        "GREEDY CSC vs OPTIMAL — ns-3 comparison",
         "=" * 52,
         f"Data directory: {data_dir}",
         f"Window files ({len(windows)}): {', '.join(windows)}",
@@ -184,21 +184,21 @@ def write_text_report(path, data_dir, windows, distance, runs, header, rows, sum
             ),
         ]
     )
-    if "greedy" in method_totals and "proposed" in method_totals:
+    if "greedy" in method_totals and "optimal" in method_totals:
         greedy = method_totals["greedy"]
-        proposed = method_totals["proposed"]
+        optimal = method_totals["optimal"]
 
         def percent_change(metric):
             baseline = greedy[metric]
             if baseline == 0:
                 return "n/a"
-            change = (proposed[metric] - baseline) / baseline * 100
+            change = (optimal[metric] - baseline) / baseline * 100
             return f"{change:+.2f}%"
 
         lines.extend(
             [
                 "",
-                "PROPOSED CHANGE VS GREEDY",
+                "OPTIMAL CHANGE VS GREEDY",
                 f"Total transmitted symbols: {percent_change('symbols')}",
                 f"Total simulated time:      {percent_change('time')}",
                 f"Throughput:                {percent_change('throughput')}",
@@ -218,15 +218,15 @@ def write_text_report(path, data_dir, windows, distance, runs, header, rows, sum
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Compare greedy CSC and proposed Huffman with previous-window training."
+        description="Compare greedy CSC and optimal with previous-window training."
     )
     parser.add_argument("--data", default="data/synth", help="Directory containing .bits/.txt windows")
     parser.add_argument("--distance", type=float, default=4.0, help="Link distance in meters")
     parser.add_argument("--runs", type=int, default=5, help="Paired RNG seeds to run")
-    parser.add_argument("--out", default="results/greedy_vs_proposed.csv", help="Output CSV path")
+    parser.add_argument("--out", default="results/greedy_vs_optimal.csv", help="Output CSV path")
     parser.add_argument(
         "--text-out",
-        default="results/greedy_vs_proposed.txt",
+        default="results/greedy_vs_optimal.txt",
         help="Human-readable text report path",
     )
     options = parser.parse_args()
