@@ -7,7 +7,7 @@ DISTANCE ?= 4
 RUNS ?= 5
 OUT ?= results/greedy_vs_proposed.csv
 REPORT ?= $(basename $(OUT)).txt
-MODULATION_DATA ?= data/SIGCOMM1_windows
+MODULATION_DATA ?= data/SIGGCOM17_windows
 DISTANCES ?= 2 4 6
 DIMMINGS ?= 0.25 0.5 0.75
 MODULATION_OUT ?= results/modulation_comparison.csv
@@ -28,7 +28,7 @@ help:
 	@echo "make synth       generate synthetic *.bits windows into data/synth"
 	@echo "make ns3-build   install the lifod module into ns-3 and build it"
 	@echo "make ns3-run     run the ns-3 example (ARGS='--method=proposed --distance=4')"
-	@echo "make ns3-compare compare greedy vs proposed over RUNS seeds (requires >=2 windows)"
+	@echo "make ns3-compare compare greedy vs optimal over RUNS seeds (requires >=2 windows)"
 	@echo "make compare-modulations compare all methods across DIMMINGS and DISTANCES on SIGCOMM1_windows"
 
 image:
