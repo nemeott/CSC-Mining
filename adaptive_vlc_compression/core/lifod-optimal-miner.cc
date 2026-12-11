@@ -315,7 +315,7 @@ MineResult OptimalMiner::Mine(const Bits& bits, const MinerParams& params) {
     MineResult results;
     Profile profile;
 
-    const uint8_t max_length = AdaptiveSymbolWidth(params.snrDb, params.thresholds, params.device, params.maxLen);
+    const uint8_t max_length = AdaptiveSymbolWidth(params.snrDb, params.thresholds, params.device, params.maxLen, bits.size());
     results.maxLenUsed = max_length;
     const size_t max_num_cscs = std::min(params.maxCscs, kHardMaxCscs);
     const size_t num_bits = bits.size();

@@ -15,12 +15,20 @@
  */
 namespace lifod {
 
+    /** @brief these estimated mining times are based off earlier tests for each 
+                CSC length (on optimal_adaptive_length.txt/csv)
+    */
+    const double kMsPerMbit[kMaxPatternLen + 1] = {0.0, 0.0, 2.2, 8.5, 14.7, 20.8, 26.8};
+
 /// @brief Channel-quality thresholds for choosing an input-symbol width.
 struct LengthThresholds {
     /// @brief SNR threshold for selecting six-bit symbols.
-    double snrHighDb = 18.0;
+    double snrHighDb = 12.0;
     /// @brief SNR threshold for selecting four-bit symbols.
-    double snrMidDb = 12.0;
+    double snrMidDb = 8.0;
+
+    /// @brief  Trying this for 3 and 5 bit lengths
+    bool oddWidths = true;
 };
 
 /// @brief Device mining limits used to cap input-symbol width.
@@ -29,14 +37,27 @@ struct DeviceBudget {
     double miningBudgetMs = 1e9;
     /// @brief Estimated milliseconds required per candidate.
     double msPerCandidate = 0.01;
+
+    /// The mining cost factor for device specific optimizations 
+    double speedFactor = 1.0;
 };
 
+
+/**
+ * @brief Estimate the mining time required for a given symbol width. 
+ * Using this instead of a strict SNR approach
+ * @param width The symbol width to estimate mining time for.
+ * @param dev The device budget constraints.
+ * @return The estimated mining time in milliseconds.
+ */
+double EstimateMiningMs(uint8_t width, size_t windowBits, const DeviceBudget& dev);
+
 /// @brief Return the largest supported width that fits the device mining budget.
-uint8_t DeviceMaxSymbolWidth(const DeviceBudget& dev);
+uint8_t DeviceMaxSymbolWidth(const DeviceBudget& dev, size_t windowBits = 0);
 
 /// @brief Choose a supported width from channel quality and configured limits.
 uint8_t AdaptiveSymbolWidth(double snrDb, const LengthThresholds& thr, const DeviceBudget& dev,
-                            uint8_t configuredMaxWidth);
+                            uint8_t configuredMaxWidth, size_t windowBits = 0);
 
 } // namespace lifod
 

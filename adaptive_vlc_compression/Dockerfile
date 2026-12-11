@@ -8,7 +8,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential cmake ninja-build g++ python3 python3-pip git wget ca-certificates \
-        bzip2 rsync pkg-config gdb valgrind \
+        bzip2 rsync pkg-config gdb valgrind python3-matplotlib \
     && rm -rf /var/lib/apt/lists/*
 
 # ns-3 (pinned). Only the modules we need get built, so the image build stays reasonable.

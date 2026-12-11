@@ -22,11 +22,11 @@ namespace lifod {
 using Bits = std::vector<bool>;
 
 /// @brief Shortest supported compensation symbol code length.
-constexpr uint8_t kMinPatternLen = 2;
+const uint8_t kMinPatternLen = 2;
 /// @brief Longest supported compensation symbol code length.
-constexpr uint8_t kMaxPatternLen = 6;
+const uint8_t kMaxPatternLen = 6;
 /// @brief Number of distinct CSC patterns with lengths from two through six bits.
-constexpr size_t kHardMaxCscs = (1U << (kMaxPatternLen + 1)) - (1U << kMinPatternLen);
+const size_t kHardMaxCscs = (1U << (kMaxPatternLen + 1)) - (1U << kMinPatternLen);
 
 /// @brief A compensation symbol code replacing a bit pattern, most-significant bit first.
 struct Csc {

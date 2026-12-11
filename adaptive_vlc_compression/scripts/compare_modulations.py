@@ -260,7 +260,7 @@ def write_text_report(path, data_dir, windows, distances, dimmings, runs, header
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Compare OOK, greedy CSC, and proposed Huffman across distances and dimming levels."
+        description="Compare OOK, VPPM, optimal CSC, greedy CSC, and proposed Huffman across distances and dimming levels."
     )
     parser.add_argument(
         "--data",

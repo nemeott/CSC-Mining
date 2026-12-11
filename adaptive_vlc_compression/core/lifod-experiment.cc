@@ -21,6 +21,8 @@ namespace lifod {
 bool ParseMethod(const std::string& method_string, Method& method) {
     if (method_string == "ook") {
         method = Method::kOok;
+    } else if (method_string == "vppm") {
+        method = Method::kVppm;
     } else if (method_string == "greedy") {
         method = Method::kGreedy;
     } else if (method_string == "optimal") {
@@ -34,8 +36,21 @@ bool ParseMethod(const std::string& method_string, Method& method) {
 }
 
 double DataSymbolFraction(double dimming_level) {
-    // Calculate the fraction of data symbols based on the dimming level.
-    return std::max(0.05, 1.0 - std::fabs((2.0 * dimming_level) - 1.0));
+    // Sensitivity model: the configured duty fraction is the fraction of the
+    // nominal symbol-rate budget available to non-VPPM methods.
+    // The VPPM link bypasses this helper because VPPM encodes data in pulse position.
+    return std::clamp(dimming_level, 0.05, 1.0);
+}
+
+double ModulationSymbolRate(const std::string& method, double nominalSymbolRate, double dimming) {
+    if (method == "vppm") {
+        // VPPM retains the nominal symbol-slot rate. Dimming changes pulse
+        // placement and is represented separately as VLC BER, not as a slot
+        // availability fraction.
+        return nominalSymbolRate;
+    }
+
+    return nominalSymbolRate * DataSymbolFraction(dimming);
 }
 
 WindowResult ProcessWindow(const ExperimentConfig& config, const Bits& train, const Bits& data,
@@ -61,6 +76,8 @@ WindowResult ProcessWindow(const ExperimentConfig& config, const Bits& train, co
     switch (config.method) {
         case Method::kOok:
             break;
+        case Method::kVppm:
+            break;
         case Method::kGreedy: {
             MineResult result = GreedyMiner::Mine(train, params);
             set = result.set;
@@ -82,7 +99,7 @@ WindowResult ProcessWindow(const ExperimentConfig& config, const Bits& train, co
         }
         case Method::kProposed: {
             const uint8_t width =
-                AdaptiveSymbolWidth(window_result.snrDb, config.thresholds, config.device, config.maxSymbolWidth);
+                AdaptiveSymbolWidth(window_result.snrDb, config.thresholds, config.device, config.maxSymbolWidth, train.size());
             const auto start = std::chrono::steady_clock::now();
             huffman = BuildHuffmanCodebook(train, width);
             window_result.miningSeconds =
@@ -99,7 +116,8 @@ WindowResult ProcessWindow(const ExperimentConfig& config, const Bits& train, co
     // Update the result with the maximum length used and the number of codebook entries.
     if (!useHuffman) {
         if (config.method != Method::kOptimal) {
-            window_result.maxLenUsed = (config.method == Method::kOok) ? 1 : params.maxLen;
+            window_result.maxLenUsed =
+                (config.method == Method::kOok || config.method == Method::kVppm) ? 1 : params.maxLen;
         }
         window_result.codebookEntries = set.size();
     }

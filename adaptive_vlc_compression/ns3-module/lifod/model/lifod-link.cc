@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <sstream>
 
 #include "ns3/abort.h"
@@ -33,14 +34,14 @@ struct VlcChannelMetrics {
     double ber;
 };
 
-VlcChannelMetrics CalculateVlcChannelMetrics(double distance) {
+VlcChannelMetrics CalculateVlcChannelMetrics(double distance, double dimming, uint32_t modulationScheme) {
     const std::string transmitter = "lifod-tx";
     const std::string receiver = "lifod-rx";
     const std::string channel = "lifod-channel";
 
     Ptr<vlc::vlc_DeviceHelper> devices = CreateObject<vlc::vlc_DeviceHelper>();
     devices->CreateTransmitter(transmitter);
-    devices->SetTXSignal(transmitter, 1000, 0.5, 0.2e-3, 4.5e-3, 0.5e-3);
+    devices->SetTXSignal(transmitter, 1000, dimming, 0.2e-3, 4.5e-3, 0.5e-3);
     devices->SetTrasmitterParameter(transmitter, "Bias", 0.5e-3);
     devices->SetTrasmitterBoost(transmitter);
     devices->SetTrasmitterParameter(transmitter, "SemiAngle", 60);
@@ -57,7 +58,9 @@ VlcChannelMetrics CalculateVlcChannelMetrics(double distance) {
     devices->SetReceiverParameter(receiver, "ConcentrationGain", 0);
     devices->SetReceiverParameter(receiver, "PhotoDetectorArea", 1.0e-4);
     devices->SetReceiverParameter(receiver, "RXGain", 0);
-    devices->SetReceiverParameter(receiver, "SetModulationScheme", 0);
+    devices->SetReceiverParameter(receiver, "DutyCycle", dimming);
+    devices->SetReceiverParameter(receiver, "Beta", 1);
+    devices->SetReceiverParameter(receiver, "SetModulationScheme", modulationScheme);
     devices->SetReceiverPosition(receiver, 0, 0, 0);
 
     vlc::vlcChannelHelper channelHelper;
@@ -91,7 +94,7 @@ TypeId LifodLink::GetTypeId() {
             .AddConstructor<LifodLink>()
             // clang-format off
             .AddAttribute("Method",
-                          "ook | greedy | optimal | proposed",
+                          "ook | vppm | greedy | optimal | proposed",
                           StringValue("proposed"),
                           MakeStringAccessor(&LifodLink::m_method),
                           MakeStringChecker())
@@ -184,7 +187,7 @@ void LifodLink::Start() {
     // Translate ns-3 attributes to the shared experiment configuration before scheduling events.
     lifod::Method method;
     NS_ABORT_MSG_UNLESS(lifod::ParseMethod(m_method, method),
-                        "Unknown Method '" << m_method << "' (ook|greedy|optimal|proposed)");
+                        "Unknown Method '" << m_method << "' (ook|vppm|greedy|optimal|proposed)");
     NS_ABORT_MSG_IF(m_windows.empty(), "LifodLink::SetWindows() was not called or is empty");
 
     m_cfg = lifod::ExperimentConfig();
@@ -199,7 +202,9 @@ void LifodLink::Start() {
     m_cfg.thresholds.snrHighDb = m_snrHighDb;
     m_cfg.thresholds.snrMidDb = m_snrMidDb;
     m_cfg.device.miningBudgetMs = m_miningBudgetMs;
-    const VlcChannelMetrics channelMetrics = CalculateVlcChannelMetrics(m_distance);
+    const uint32_t modulationScheme = (m_method == "vppm") ? 2 : 0;
+    const VlcChannelMetrics channelMetrics =
+        CalculateVlcChannelMetrics(m_distance, m_dimming, modulationScheme);
     m_cfg.channelSnrDb = channelMetrics.snrDb;
     m_cfg.channelBer = channelMetrics.ber;
 
@@ -220,7 +225,8 @@ void LifodLink::ProcessNext() {
     lifod::WindowResult r = lifod::ProcessWindow(m_cfg, train, data, uniform);
 
     // Simulated service time combines optional compute delay and transmission airtime.
-    const double dataSymbolRate = m_symbolRate * lifod::DataSymbolFraction(m_dimming);
+    const double dataSymbolRate =
+        lifod::ModulationSymbolRate(m_method, m_symbolRate, m_dimming);
     const Time compute = Seconds(r.miningSeconds * m_miningTimeScale);
     const Time airtime = Seconds(static_cast<double>(r.wireSymbols) / dataSymbolRate);
 

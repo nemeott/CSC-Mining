@@ -10,15 +10,16 @@ REPORT ?= $(basename $(OUT)).txt
 MODULATION_DATA ?= data/SIGCOMM1_windows
 DISTANCES ?= 2 4 6
 DIMMINGS ?= 0.25 0.5 0.75
-MODULATION_OUT ?= results/modulation_comparison.csv
+MODULATION_OUT ?= compare_results/modulation_comparison.csv
 MODULATION_REPORT ?= $(basename $(MODULATION_OUT)).txt
+PLOT_OUT ?= compare_results/graphs
 OUTDIRS := results build data/synth
 
 # Make output directories with correct permissions
 $(OUTDIRS):
 	mkdir -p $@ && chmod 777 $@
 
-.PHONY: help image shell test test-optimal-adaptive synth ns3-build ns3-run compare compare-modulations ns3-compare clean
+.PHONY: help image shell test test-optimal-adaptive synth ns3-build ns3-run compare compare-modulations plot-modulations ns3-compare clean
 
 help:
 	@echo "make image       build the Docker image (downloads + builds ns-3 core, slow once)"
@@ -30,6 +31,8 @@ help:
 	@echo "make ns3-run     run the ns-3 example (ARGS='--method=proposed --distance=4')"
 	@echo "make ns3-compare compare greedy vs proposed over RUNS seeds (requires >=2 windows)"
 	@echo "make compare-modulations compare all methods across DIMMINGS and DISTANCES on SIGCOMM1_windows"
+	@echo "make plot-modulations   plot goodput heatmaps and distance curves"
+		@echo "make plot-modulations   plot goodput heatmaps and distance curves"
 
 image:
 	docker compose build
@@ -60,6 +63,9 @@ compare: ns3-build | $(OUTDIRS)
 
 compare-modulations: ns3-build | $(OUTDIRS)
 	$(DC) python3 scripts/compare_modulations.py
+
+plot-modulations: | $(OUTDIRS)
+	$(DC) python3 scripts/plot_modulations.py --csv "$(MODULATION_OUT)" --out-dir "$(PLOT_OUT)"
 
 ns3-compare: compare
 

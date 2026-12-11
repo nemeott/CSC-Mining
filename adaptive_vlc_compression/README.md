@@ -48,6 +48,9 @@ Aldalbahias/VLC are fetched by the Docker build, with VLC pinned to commit
 ## Methods
 
 - `ook`: uncompressed OOK baseline.
+- `vppm`: uncompressed variable pulse-position modulation baseline. The ns-3 receiver
+  uses the upstream VLC module's `SetModulationScheme = 2` setting, with receiver
+  `DutyCycle` set to the configured dimming level.
 - `greedy`: ns-3's C++ implementation follows the multi-round miner in the repository-root
   `csc_miner.cpp` (which `main.cpp` invokes). It uses the same non-overlapping match counting,
   original-window bonus threshold, and stable pattern tie-breaking, then encodes with the
@@ -62,6 +65,10 @@ For `proposed`, `wire_symbols` includes Huffman-coded bits and an estimated code
 The VLC module supplies SNR and BER; the ns-3 adapter models transmission airtime and bit errors.
 The adaptation thresholds and VLC module parameters should be calibrated for the intended link
 before interpreting performance numbers.
+Dimming is applied to both the transmitter duty signal and the VLC receiver duty-cycle parameter.
+Non-VPPM methods use [DataSymbolFraction()](/C:/Users/wacli/OneDrive/Documents/GitHub/CSC-Mining/adaptive_vlc_compression/core/lifod-experiment.cc:38)
+as a linear sensitivity model, with values below 5% clamped to 5%. VPPM retains the nominal symbol
+rate because it encodes data in pulse position; its dimming effect is represented by the VLC BER model.
 
 ## Trace input
 

@@ -37,8 +37,14 @@ std::string MethodLabel(const std::string& method) {
     if (method == "ook") {
         return "OOK (uncompressed)";
     }
+    if (method == "vppm") {
+        return "VPPM (uncompressed)";
+    }
     if (method == "greedy") {
         return "Greedy CSC (LIFOD baseline)";
+    }
+    if (method == "optimal") {
+        return "Optimal CSC (proposed for research currently)";
     }
     if (method == "proposed") {
         return "Proposed (adaptive Huffman)";
@@ -75,7 +81,7 @@ int main(int argc, char* argv[]) {
 
     CommandLine cmd(__FILE__);
     cmd.AddValue("data", "Directory with .bits or binary/hex-text .txt windows", dataDir);
-    cmd.AddValue("method", "ook | greedy | optimal | proposed", method);
+    cmd.AddValue("method", "ook | vppm | greedy | optimal | proposed", method);
     cmd.AddValue("distance", "Distance (m)", distance);
     cmd.AddValue("dimming", "Dimming level (0,1]", dimming);
     cmd.AddValue("symbolRate", "Raw OOK symbol rate (symbols/s)", symbolRate);

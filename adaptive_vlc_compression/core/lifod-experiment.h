@@ -30,7 +30,9 @@ enum class Method : uint8_t {
     /// @brief LiFOD but not greedy.
     kOptimal,
     /// @brief Adaptive input-symbol width with Huffman coding.
-    kProposed
+    kProposed,
+    /// @brief VPPM modulation.
+    kVppm
 };
 
 /// @brief Parse a stable method name into its method value.
@@ -82,8 +84,12 @@ struct WindowResult {
     double snrDb = 0;
 };
 
-/// @brief Fraction of symbol slots available for data after dimming.
+/// @brief Nominal fraction of symbol slots available to non-VPPM methods.
+/// Channel and modulation effects are supplied separately by the ns-3 VLC model.
 double DataSymbolFraction(double dimming);
+
+/// @brief Effective raw data-symbol rate for the selected physical modulation.
+double ModulationSymbolRate(const std::string& method, double nominalSymbolRate, double dimming);
 
 /// @brief Train, encode, transmit, decode, and measure one bit window.
 WindowResult ProcessWindow(const ExperimentConfig& cfg, const Bits& train, const Bits& data,
