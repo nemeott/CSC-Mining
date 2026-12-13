@@ -18,8 +18,8 @@ namespace lifod {
     /** @brief these estimated mining times are based off earlier tests for each 
                 CSC length (on optimal_adaptive_length.txt/csv)
     */
-    const double kMsPerMbit[kMaxPatternLen + 1] = {0.0, 0.0, 2.2, 8.5, 14.7, 20.8, 26.8};
-
+    const double kMsPerMbit[kMaxPatternLen + 1] = {0.0, 0.0, 2.39, 5.97, 15.08, 14.92, 25.48};
+    
 /// @brief Channel-quality thresholds for choosing an input-symbol width.
 struct LengthThresholds {
     /// @brief SNR threshold for selecting six-bit symbols.
