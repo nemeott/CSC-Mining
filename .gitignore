@@ -4,3 +4,4 @@ ns-3.25
 build/
 .vscode
 __pycache__/
+.cache/
