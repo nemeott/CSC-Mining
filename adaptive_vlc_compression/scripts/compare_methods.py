@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 
-METHODS = ("greedy", "optimal")
+METHODS = ("greedy", "optimal", "vppm")
 NS3 = os.environ.get("NS3_DIR", "/opt/ns3")
 
 

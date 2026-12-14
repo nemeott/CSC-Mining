@@ -8,7 +8,7 @@ import sys
 from compare_methods import METHODS, build_ns3, format_table, run_one
 
 
-ALL_METHODS = ("ook", "optimal", *METHODS)
+ALL_METHODS = ("ook", "optimal", "vppm", *METHODS)
 METRICS = (
     ("throughput_bps", "Throughput", 1000.0, "kb/s"),
     ("goodput_bps", "Goodput", 1000.0, "kb/s"),
