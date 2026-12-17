@@ -166,7 +166,7 @@ After running the experiments, check the corresponding output directories:
 
 | Experiment                 | Results directory  | Main output files                                                   |
 | -------------------------- | ------------------ | ------------------------------------------------------------------- |
-| Quick comparison           | `results/`         | `greedy_vs_proposed.csv`, `greedy_vs_proposed.txt`                  |
+| Quick comparison           | `results/`         | `greedy_vs_optimal.csv`, `greedy_vs_optimal.txt`                  |
 | Full modulation comparison | `compare_results/` | `modulation_comparison.csv`, `dimming_and_distances_comparison.txt` |
 
 The CSV files can be used for further analysis and plotting, while the TXT files provide human-readable summaries.
